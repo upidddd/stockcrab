@@ -51,6 +51,47 @@ try {
   });
 } catch {}
 
+// Other open chess tabs share these preferences. Keep their controls and behavior in step with storage updates.
+try {
+  browser.storage.onChanged.addListener((changes, area) => {
+    const change = area === "local" && changes.stockcrab;
+    const saved = change && change.newValue;
+    if (!settingsLoaded || !saved || typeof saved !== "object") return;
+
+    const old = change.oldValue || {};
+    const enabled = settings.enabled; // the master switch remains local to this page
+    const oldModel = settings.model;
+    let updated = false;
+    for (const k of Object.keys(DEFAULTS)) {
+      if (k === "enabled") continue;
+      const previous = JSON.stringify(old[k]);
+      // Keep a local edit that has not reached storage yet; otherwise accept the new shared value.
+      if (storedJson[k] !== undefined && storedJson[k] !== previous) continue;
+      const value = Object.prototype.hasOwnProperty.call(saved, k) ? saved[k] : DEFAULTS[k];
+      if (JSON.stringify(settings[k]) !== JSON.stringify(value)) updated = true;
+      settings[k] = value;
+      storedJson[k] = JSON.stringify(value);
+    }
+    settings.enabled = enabled;
+    if (!updated) return;
+
+    settings.sections = { ...DEFAULTS.sections, ...(settings.sections || {}) };
+    if (!settings.presets || typeof settings.presets !== "object") settings.presets = {};
+    if (!settings.uci || typeof settings.uci !== "object") settings.uci = {};
+    normalizeStrength();
+    lastKey = null;
+    candidateKey = null;
+    syncPanel();
+    if (settings.enabled) {
+      if (settings.model !== oldModel) sendEngineChoice();
+      rerender();
+      placeEval(getBoard());
+    }
+    loadUciOptions();
+    save();
+  });
+} catch {}
+
 document.addEventListener("keydown", (e) => {
   if (!extensionAlive() || !settings.hotkey || !e.altKey || e.ctrlKey || e.metaKey || e.code !== "KeyX") return;
   const t = e.target;

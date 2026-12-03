@@ -352,6 +352,8 @@ const PANEL_CSS = `
   .icon-prev { display: inline-flex; width: 22px; height: 22px; } .icon-prev svg, .icon-prev img { width: 22px; height: 22px; }
   .mobile .logo svg, .mobile .logo img { width: 28px; height: 28px; }
   .name { flex: 1; min-width: 0; }
+  .state { min-width: 22px; text-align: right; font-size: 10px; font-weight: 700; color: var(--muted); }
+  .box:not(.off) .state { color: var(--accent); }
   .title { font-size: 14px; font-weight: 700; letter-spacing: -.01em; line-height: 1.2; color: var(--fg); }
   .sub { font-size: 10.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .sw { position: relative; width: 34px; height: 20px; flex: none; }
@@ -585,7 +587,8 @@ function mountPanel() {
       <div class="head">
         <span class="logo"></span>
         <div class="name"><div class="title">StockCrab</div><div class="sub einfo"></div></div>
-        <label class="sw" title="Alt+X"><input type="checkbox" class="on"><i></i></label>
+        <span class="state" aria-live="polite"></span>
+        <label class="sw"><input type="checkbox" class="on"><i></i></label>
         <button class="fold" title="Collapse">▾</button>
       </div>
       <div class="body">${sections}</div>
@@ -932,6 +935,9 @@ function syncPanel() {
     if (prev) prev.innerHTML = icon ? `<img src="${icon}" alt="">` : LOGO_SVG;
   }
   r.querySelector(".on").checked = settings.enabled;
+  r.querySelector(".state").textContent = settings.enabled ? "On" : "Off";
+  r.querySelector(".sw").title = `${settings.enabled ? "Turn StockCrab off" : "Turn StockCrab on"}${settings.hotkey ? " · Alt+X" : ""}`;
+  r.querySelector(".on").setAttribute("aria-label", settings.enabled ? "Turn StockCrab off" : "Turn StockCrab on");
   r.querySelectorAll("details").forEach((d) => {
     const open = !!settings.sections[d.dataset.section];
     if (d.open !== open) d.open = open;

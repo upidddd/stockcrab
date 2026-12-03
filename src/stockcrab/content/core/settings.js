@@ -102,6 +102,8 @@ function save() {
   try {
     const changed = {};
     for (const k of Object.keys(settings)) {
+      // The master switch is per page and intentionally starts off after a page reload.
+      if (k === "enabled") continue;
       const json = JSON.stringify(settings[k]);
       if (storedJson[k] === json) continue;
       changed[k] = settings[k];
