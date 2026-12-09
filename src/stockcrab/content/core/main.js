@@ -15,6 +15,12 @@ try {
         if ((saved.version || 1) < 3 && saved.opacity === 90) delete saved.opacity;
         if ((saved.version || 1) < 2) delete saved.showSquare;
         if (saved.colourPremove === "#d62828") delete saved.colourPremove;
+        if ((saved.version || 1) < 9) {
+          // 0.3: the rebrand. The old orange becomes the new red; the crab cursor and comments start off
+          for (const k of ["accent", "colourBest", "colourAlt", "colourOutline"]) if (saved[k] === "#e4572e") delete saved[k];
+          delete saved.crabCursor;
+          delete saved.crabTalk;
+        }
         // 0.2: one Elo scale 200 – 3800; the old top (3190) meant full strength, below a model's range it played at its lowest
         if (saved.eloByModel && typeof saved.eloByModel !== "object") delete saved.eloByModel;
         if ((saved.version || 1) < 4 && Number.isFinite(saved.elo)) {

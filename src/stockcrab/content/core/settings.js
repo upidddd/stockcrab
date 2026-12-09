@@ -20,7 +20,7 @@ const DEFAULTS = {
   showWdl: false,
   useNnue: true, // Fairy-Stockfish: NNUE or classical evaluation
   character: "Balanced", // StockCrab v1's personality
-  crabTalk: true, // StockCrab v1 comments on the game in the status line
+  crabTalk: false, // StockCrab v1 comments on the game in the status line
   maiaRating: 1500,
   maiaOppo: 500, // 500 = same as maiaRating
   maiaShow: "score", // card shows "share" of players or "score"
@@ -52,10 +52,10 @@ const DEFAULTS = {
   safeGap: 25, // cp
   premovePer: 240, // ms per opponent reply
   // look
-  colourBest: "#e4572e",
-  colourAlt: "#e4572e",
+  colourBest: "#d62828",
+  colourAlt: "#d62828",
   colourPremove: "#00b8d4",
-  colourOutline: "#e4572e",
+  colourOutline: "#d62828",
   lineWidth: 100,
   opacity: 70,
   blur: MOBILE ? 0 : 4, // px, 0 = off
@@ -65,13 +65,13 @@ const DEFAULTS = {
   showOutline: true,
   showHead: true,
   showLabels: true,
-  version: 8, // for migrations
+  version: 9, // for migrations
   animate: true,
   // panel
   theme: "auto", // "auto", "light" or "dark"
-  accent: "#e4572e", // panel, HUD and cursor trail
+  accent: "#d62828", // panel, HUD and cursor trail
   cursorTrail: false,
-  crabCursor: true, // the purple crab as the mouse pointer while StockCrab v1 gives the hints
+  crabCursor: false, // the crab as the mouse pointer while StockCrab v1 gives the hints
   corner: "br",
   hotkey: true,
   showHud: false,

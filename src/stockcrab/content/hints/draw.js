@@ -143,8 +143,8 @@ function drawMarks(board, marks, animate = false) {
       `backdrop-filter:blur(${blurPx}px);-webkit-backdrop-filter:blur(${blurPx}px);${extra}`;
     blurLayer.appendChild(d);
   };
-  const blurBar = (x, y, ux, uy, len, thick, round) =>
-    blurShape(x, y - thick / 2, len, thick, `transform-origin:0 50%;transform:rotate(${Math.atan2(uy, ux)}rad);` + (round ? `border-radius:${thick / 2}px;` : ""));
+  const blurBar = (x, y, ux, uy, len, thick) =>
+    blurShape(x, y - thick / 2, len, thick, `transform-origin:0 50%;transform:rotate(${Math.atan2(uy, ux)}rad);` );
 
   for (const m of marks.slice().reverse()) {
     const from = squareRect(board, m.move.slice(0, 2), br);
@@ -197,7 +197,7 @@ function drawMarks(board, marks, animate = false) {
       const end = { x: bx + ux * hl * 0.2, y: by + uy * hl * 0.2 };
       const pts = [...path.slice(0, -1), end];
       const line = svgEl("polyline", {
-        points: pts.map((p) => `${p.x},${p.y}`).join(" "), fill: "none", "stroke-linecap": "round", "stroke-linejoin": "round",
+        points: pts.map((p) => `${p.x},${p.y}`).join(" "), fill: "none", "stroke-linecap": "butt", "stroke-linejoin": "miter",
         stroke: col, "stroke-width": lw,
       });
       // the threat is dashed: it is not a move to play
@@ -219,7 +219,7 @@ function drawMarks(board, marks, animate = false) {
         const tip = { x: tc.x - ux * sq * 0.03, y: tc.y - uy * sq * 0.03 };
         const headEl = svgEl("polygon", {
           points: `${tip.x},${tip.y} ${bx - uy * hw},${by + ux * hw} ${bx + uy * hw},${by - ux * hw}`,
-          fill: col, stroke: col, "stroke-width": sq * 0.025, "stroke-linejoin": "round",
+          fill: col, stroke: col, "stroke-width": sq * 0.025, "stroke-linejoin": "miter",
         });
         shape.appendChild(headEl);
         if (anim) animateIn(headEl, [{ opacity: 0, transform: "scale(0.5)", transformOrigin: `${tip.x}px ${tip.y}px` }, { transform: "scale(1)", transformOrigin: `${tip.x}px ${tip.y}px` }], 120, 150);
@@ -238,7 +238,7 @@ function drawMarks(board, marks, animate = false) {
         const ex = a1.x + (i < pts.length - 1 ? vx * half : 0);
         const ey = a1.y + (i < pts.length - 1 ? vy * half : 0);
         arrowParts.push([[sx - vy * half, sy + vx * half], [sx + vy * half, sy - vx * half], [ex + vy * half, ey - vx * half], [ex - vy * half, ey + vx * half]]);
-        if (blurLayer) blurBar(sx, sy, vx, vy, Math.hypot(ex - sx, ey - sy), lw, true);
+        if (blurLayer) blurBar(sx, sy, vx, vy, Math.hypot(ex - sx, ey - sy), lw);
       }
       if (hl) arrowParts.push([[tc.x - ux * sq * 0.03, tc.y - uy * sq * 0.03], [bx - uy * hw, by + ux * hw], [bx + uy * hw, by - ux * hw]]);
       if (blurLayer && hl) {
@@ -247,7 +247,7 @@ function drawMarks(board, marks, animate = false) {
         const hlen = Math.hypot(tipX - bx, tipY - by);
         const n = 6;
         for (let i = 0; i < n; i++) {
-          blurBar(bx + ux * (hlen * i) / n, by + uy * (hlen * i) / n, ux, uy, hlen / n, 2 * hw * (1 - (i + 0.5) / n), false);
+          blurBar(bx + ux * (hlen * i) / n, by + uy * (hlen * i) / n, ux, uy, hlen / n, 2 * hw * (1 - (i + 0.5) / n));
         }
       }
     }
@@ -369,9 +369,8 @@ function drawMarks(board, marks, animate = false) {
       card.setAttribute("y", q.y);
       card.setAttribute("width", q.w);
       card.setAttribute("height", q.h);
-      card.setAttribute("rx", sq * 0.05);
       if (glossy) card.setAttribute("filter", glassFilter(defs, { x: q.x - sq * 0.1, y: q.y - sq * 0.1, w: q.w + sq * 0.2, h: q.h + sq * 0.2 }, Math.min(q.h, sq * 0.3), settings.gloss));
-      blurShape(q.x, q.y, q.w, q.h, `border-radius:${sq * 0.05}px`);
+      blurShape(q.x, q.y, q.w, q.h);
       let cy = q.y + padY;
       if (t1) {
         t1.setAttribute("x", q.x + padX);
