@@ -199,7 +199,8 @@ function mountPanel() {
       <div class="head">
         <span class="logo"></span>
         <div class="name"><div class="title">StockCrab</div><div class="sub einfo"></div></div>
-        <label class="sw" title="Alt+X"><input type="checkbox" class="on"><i></i></label>
+        <span class="state" aria-live="polite"></span>
+        <label class="sw"><input type="checkbox" class="on"><i></i></label>
         <button class="fold" title="Collapse">▾</button>
       </div>
       <div class="body">${sections}</div>
@@ -578,7 +579,12 @@ function syncPanel() {
     const prev = r.querySelector(".icon-prev");
     if (prev) prev.innerHTML = icon ? `<img src="${icon}" alt="">` : LOGO_SVG;
   }
-  r.querySelector(".on").checked = settings.enabled;
+  const toggle = r.querySelector(".on");
+  const toggleLabel = settings.enabled ? "Turn StockCrab off" : "Turn StockCrab on";
+  toggle.checked = settings.enabled;
+  toggle.setAttribute("aria-label", toggleLabel);
+  r.querySelector(".state").textContent = settings.enabled ? "On" : "Off";
+  r.querySelector(".sw").title = toggleLabel + (!MOBILE && settings.hotkey ? " · Alt+X" : "");
   r.querySelectorAll("details").forEach((d) => {
     const open = !!settings.sections[d.dataset.section];
     if (d.open !== open) d.open = open;

@@ -16,13 +16,15 @@ const idle = () => new Promise((resolve) => setImmediate(resolve));
 function harness(initial = {}, { chromium = false } = {}) {
   let disk = clone(initial);
   let failWrites = 0;
-  const listeners = [];
+  const listeners = [], storageListeners = [];
   const runtime = { onMessage: { addListener: (fn) => listeners.push(fn) } };
-  const storage = { local: {
+  const storage = { onChanged: { addListener: (fn) => storageListeners.push(fn) }, local: {
     async get() { return { stockcrab: clone(disk) }; },
     async set(d) {
       if (failWrites > 0) { failWrites--; throw new Error("temporary write failure"); }
+      const oldValue = clone(disk);
       disk = clone(d.stockcrab);
+      for (const fn of storageListeners) fn({ stockcrab: { oldValue, newValue: clone(disk) } }, "local");
     },
   } };
   const api = { storage, runtime };
@@ -65,6 +67,7 @@ function harness(initial = {}, { chromium = false } = {}) {
         BUILD: "desktop", browser,
         CONTROLS: [{ key: "opacity", type: "range", min: 0, max: 100 }],
         normalizeStrength() {}, syncPanel() {}, root: () => ({}), loadUciOptions() {},
+        rerender() {}, getBoard: () => null, placeEval() {},
         refreshUpdate: () => { updates.push(vm.runInContext("settingsLoaded && settings.checkUpdates", c)); },
         extensionAlive: () => true, document: { addEventListener() {} }, setInterval() {},
         setTimeout: (fn) => timers.push(fn),
@@ -85,12 +88,16 @@ for (const chromium of [false, true]) {
     a.run('settings.theme = "dark"; settings.eloByModel.maia = 1200; save()');
     b.run("settings.opacity = 55; settings.eloByModel.fairy = 1500; settings.enabled = true; save()");
     await idle();
-    assert.deepEqual(h.disk(), { version: 8, theme: "dark", eloByModel: { maia: 1200, fairy: 1500 }, opacity: 55 });
+    assert.equal(a.run("settings.opacity"), 55);
+    assert.equal(b.run("settings.theme"), "dark");
+    assert.equal(a.run("settings.enabled"), false);
+    assert.equal(b.run("settings.enabled"), true);
+    assert.deepEqual(h.disk(), { version: 9, theme: "dark", eloByModel: { maia: 1200, fairy: 1500 }, opacity: 55 });
   });
 }
 
 test("a failed write retries and never rolls back a newer value", async () => {
-  const h = harness({ version: 8 });
+  const h = harness({ version: 9 });
   const [a, b] = await Promise.all([h.tab(), h.tab()]);
   h.fail();
   a.run('settings.theme = "dark"; settings.opacity = 33; save()');
@@ -102,11 +109,11 @@ test("a failed write retries and never rolls back a newer value", async () => {
   await idle();
   a.timers.shift()();
   await idle();
-  assert.deepEqual(h.disk(), { version: 8, blur: 2, theme: "light", opacity: 33 });
+  assert.deepEqual(h.disk(), { version: 9, blur: 2, theme: "light", opacity: 33 });
 });
 
 test("deleting one preset and editing one UCI option preserve unrelated changes", async () => {
-  const h = harness({ version: 8, presets: { a: { theme: "dark" }, keep: { opacity: 44 } }, uci: { sf: { Hash: 64, Threads: 1 } } });
+  const h = harness({ version: 9, presets: { a: { theme: "dark" }, keep: { opacity: 44 } }, uci: { sf: { Hash: 64, Threads: 1 } } });
   const [a, b] = await Promise.all([h.tab(), h.tab()]);
   a.run("delete settings.presets.a; settings.uci.sf.Hash = 128; save()");
   b.run('settings.presets.new = { theme: "light" }; settings.uci.sf.Threads = 2; save()');
@@ -123,9 +130,39 @@ test("legacy settings migrate once without undoing a choice from another tab", a
   a.run("settings.opacity = 44; save()");
   b.run('settings.theme = "light"; save()');
   await idle();
-  assert.equal(h.disk().version, 8);
+  assert.equal(h.disk().version, 9);
   assert.equal(h.disk().opacity, 44);
   assert.equal(h.disk().theme, "light");
   assert.equal(h.disk().model, "sf19-lite");
   assert.equal(h.disk().enabled, undefined);
+});
+
+test("live sync defers while a failed edit is pending and keeps both tabs aligned after retry", async () => {
+  const h = harness({ version: 9, theme: "auto" });
+  const [a, b] = await Promise.all([h.tab(), h.tab()]);
+  h.fail();
+  a.run('settings.theme = "dark"; save()');
+  await idle();
+  b.run('settings.theme = "light"; settings.opacity = 45; save()');
+  await idle();
+  assert.equal(a.run("settings.theme"), "dark");
+  a.timers.shift()();
+  await idle();
+  assert.equal(a.run("settings.opacity"), 45);
+  assert.equal(b.run("settings.theme"), "dark");
+  assert.deepEqual(h.disk(), { version: 9, theme: "dark", opacity: 45 });
+});
+
+test("0.3 migrates old colors and crab defaults but preserves customized colors", async () => {
+  const h = harness({ version: 8, accent: "#e4572e", colourAlt: "#123456", crabTalk: true, crabCursor: true });
+  const tab = await h.tab();
+  assert.equal(tab.run("settings.accent"), "#d62828");
+  assert.equal(tab.run("settings.colourAlt"), "#123456");
+  assert.equal(tab.run("settings.crabTalk"), false);
+  assert.equal(tab.run("settings.crabCursor"), false);
+  tab.run("settings.opacity = 50; save()");
+  await idle();
+  assert.deepEqual(h.disk(), {
+    version: 9, accent: "#d62828", colourAlt: "#123456", crabTalk: false, crabCursor: false, opacity: 50,
+  });
 });

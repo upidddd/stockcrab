@@ -41,7 +41,7 @@ function placeEval(board) {
   evalBar.hidden = false;
   evalBar.style.cssText =
     `position:fixed;left:${x}px;top:${r.top}px;width:${w}px;height:${r.height}px;z-index:9999;pointer-events:none;` +
-    "border-radius:3px;overflow:hidden;background:#403d39;box-shadow:0 0 0 1px rgba(0,0,0,.25)";
+    "overflow:hidden;background:#403d39;box-shadow:0 0 0 1px rgba(0,0,0,.25)";
   const fill = evalBar.firstChild;
   fill.style.cssText =
     `position:absolute;left:0;right:0;${whiteBottom ? "bottom" : "top"}:0;height:${(share * 100).toFixed(1)}%;background:#f2f1ee;` +

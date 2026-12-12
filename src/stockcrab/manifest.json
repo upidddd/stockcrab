@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "StockCrab",
-  "version": "0.2.5",
-  "description": "Stockfish move hints for chess.com and lichess.org: best and other good moves with scores, and a premove hint.",
+  "version": "0.3.0",
+  "description": "Chess engine analysis for chess.com and lichess.org.",
   "icons": {
     "16": "assets/icon-16.png",
     "48": "assets/icon-48.png",

@@ -57,10 +57,10 @@ const SECTIONS = freezePanelSchema([
   ["configs", "Configs", [{ key: "_configs", type: "configs" }]],
   ["engine", "Engine", [
     { key: "model", type: "modelpick", label: "Model", opts: MODEL_OPTIONS, fx: "engine" },
-    { key: "_crabNote", type: "note", text: "StockCrab's own engine: 280 KB, with a character. Every dial (aggression, caution, greed, contempt…) is under Engine options.", when: (s) => !!modelInfo(s).crab },
-    { key: "character", type: "select", label: "Character", opts: Object.keys(CHARACTERS).map((k) => [k, k]), fx: "query", when: (s) => !!modelInfo(s).crab },
+    { key: "_crabNote", type: "note", text: "StockCrab's own engine, 280 KB. Search and evaluation settings (aggression, caution, greed, contempt…) are under Engine options.", when: (s) => !!modelInfo(s).crab },
+    { key: "character", type: "select", label: "Play style", opts: Object.keys(CHARACTERS).map((k) => [k, k]), fx: "query", when: (s) => !!modelInfo(s).crab },
     { key: "_characterNote", type: "note", text: (s) => CHARACTERS[s.character] || "", when: (s) => !!modelInfo(s).crab },
-    { key: "crabTalk", type: "check", label: "The crab comments on the game", fx: "panel", when: (s) => !!modelInfo(s).crab },
+    { key: "crabTalk", type: "check", label: "Engine comments in the status line", fx: "panel", when: (s) => !!modelInfo(s).crab },
     { key: "_maiaNote", type: "note", text: "Maia suggests the moves players of this rating play most.", when: (s) => !searching(s) },
     { key: "maiaRating", type: "range", label: "Players' rating", min: 600, max: 2600, step: 50, fmt: (v) => v, fx: "query", when: (s) => !searching(s) },
     { key: "maiaOppo", type: "range", label: "Opponent's rating", min: 500, max: 2600, step: 50, fmt: (v) => (v <= 500 ? "same" : v), fx: "query", when: (s) => !searching(s) },

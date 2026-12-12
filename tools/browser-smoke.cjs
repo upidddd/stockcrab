@@ -97,10 +97,12 @@ async function main() {
     await Promise.all([first.goto(url), second.goto(url + "second")]);
     const [firstPanel, secondPanel] = await Promise.all([panelOn(first), panelOn(second)]);
     assert.equal(await firstPanel.locator("[data-key=gloss]").count(), 1);
+    assert.equal(await firstPanel.locator(".state").textContent(), "Off");
     await first.waitForFunction(() => document.querySelector("wc-chess-board")?.getAttribute("data-sp-fen"));
     const toggle = (page, panel) => lite ? panel.locator("input.on").click() : page.keyboard.press("Alt+x");
     await Promise.all([toggle(first, firstPanel), toggle(second, secondPanel)]);
     await Promise.all([waitForHint(first), waitForHint(second)]);
+    assert.equal(await firstPanel.locator(".state").textContent(), "On");
     await toggle(first, firstPanel);
     await first.waitForFunction(() => !document.querySelector(".stockcrab-mark"));
 
@@ -116,6 +118,15 @@ async function main() {
     assert.equal(saved?.theme, "dark");
     assert.equal(saved?.opacity, 55);
     assert.equal(saved?.enabled, undefined);
+    assert.equal(await firstPanel.locator(".state").textContent(), "Off");
+    assert.equal(await secondPanel.locator(".state").textContent(), "On");
+    for (const page of [first, second]) {
+      await page.waitForFunction(() => {
+        const panel = document.querySelector("#stockcrab-panel")?.shadowRoot;
+        return panel?.querySelector("[data-key=theme]")?.value === "dark" &&
+          panel.querySelector("[data-key=opacity]").value === "55";
+      });
+    }
     await second.reload();
     await second.waitForFunction(() => {
       const panel = document.querySelector("#stockcrab-panel")?.shadowRoot;

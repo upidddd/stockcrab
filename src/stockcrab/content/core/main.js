@@ -1,7 +1,7 @@
 // Entry point: loads the saved settings, the Alt+X hotkey, starts the timers.
 
 // Saved settings, with migration of old values.
-function applySavedSettings(raw) {
+function applySavedSettings(raw, enabled = false) {
   const saved = isSettingsMap(raw) ? { ...raw } : {};
   const migrationKeys = [];
   function migrate(key, value = DEFAULTS[key]) {
@@ -14,15 +14,23 @@ function applySavedSettings(raw) {
   if (oldVersion < DEFAULTS.version && saved.colourAlt === "#2f6fdd") migrate("colourAlt");
   if (oldVersion < 3 && saved.opacity === 90) migrate("opacity");
   if (oldVersion < DEFAULTS.version && saved.colourPremove === "#d62828") migrate("colourPremove");
+  if (oldVersion < 9) {
+    for (const key of ["accent", "colourBest", "colourAlt", "colourOutline"]) {
+      if (saved[key] === "#e4572e") migrate(key);
+    }
+    if (Object.hasOwn(saved, "crabCursor")) migrate("crabCursor");
+    if (Object.hasOwn(saved, "crabTalk")) migrate("crabTalk");
+  }
   // Old Elo scale: the top (3190) meant full strength.
   if (oldVersion < 4 && Number.isFinite(saved.elo)) {
     if (saved.elo >= 3190) migrate("elo", 3800);
     else if (saved.elo < 1320 && saved.model !== "fairy") migrate("elo", 1320);
   }
+  Object.assign(settings, JSON.parse(JSON.stringify(DEFAULTS)));
   for (const key of Object.keys(DEFAULTS)) {
     if (Object.prototype.hasOwnProperty.call(saved, key)) settings[key] = saved[key];
   }
-  settings.enabled = false;
+  settings.enabled = enabled;
   settings.version = DEFAULTS.version;
   for (const [key] of settingsMapDepth) {
     const map = isSettingsMap(settings[key]) ? settings[key] : {};
@@ -43,6 +51,7 @@ function applySavedSettings(raw) {
   }
   normalizeStrength();
   observedSettings = snapshotSettings();
+  settingsMigration = undefined;
   if (!Number.isInteger(saved.version) || saved.version < DEFAULTS.version) {
     settingsMigration = {
       from: saved.version ?? null,
@@ -68,7 +77,51 @@ async function loadSettings() {
     refreshUpdate(false);
   }
 }
-void loadSettings();
+// Read the newest committed snapshot once local writes settle, not a stale event
+// payload. Do not write anything back or overwrite a tab's own master switch.
+let settingsSyncNeeded = false;
+let settingsSyncRunning = false;
+async function syncStoredSettings() {
+  if (!settingsLoaded || settingsSyncRunning || savingSettings || pendingSettings.size) return;
+  settingsSyncRunning = true;
+  const revision = settingsWriteRevision;
+  settingsSyncNeeded = false;
+  try {
+    const raw = (await browser.storage.local.get("stockcrab"))?.stockcrab;
+    if (revision !== settingsWriteRevision || savingSettings || pendingSettings.size) {
+      settingsSyncNeeded = true;
+      return;
+    }
+    if (settingsSyncNeeded) return; // another storage event arrived during the read
+    const old = JSON.stringify(observedSettings);
+    const oldModel = settings.model;
+    applySavedSettings(raw, settings.enabled);
+    if (JSON.stringify(observedSettings) === old) return;
+    syncPanel();
+    if (settings.enabled && root()) {
+      rerender();
+      const board = getBoard();
+      if (board) placeEval(board);
+    }
+    if (oldModel !== settings.model && root()) loadUciOptions();
+  } catch {
+    // A later write, storage event or navigation will reconcile the state.
+  } finally {
+    settingsSyncRunning = false;
+    if (settingsSyncNeeded) void syncStoredSettings();
+  }
+}
+try {
+  browser.storage.onChanged?.addListener((changes, area) => {
+    if (area === "local" && Object.hasOwn(changes, "stockcrab")) {
+      settingsSyncNeeded = true;
+      void syncStoredSettings();
+    }
+  });
+} catch {}
+void loadSettings().then(() => {
+  if (settingsSyncNeeded) void syncStoredSettings();
+});
 
 document.addEventListener("keydown", (e) => {
   if (!settingsLoaded || MOBILE || !extensionAlive() || !settings.hotkey || !e.altKey || e.ctrlKey || e.metaKey || e.code !== "KeyX") return;
