@@ -61,9 +61,9 @@ async function pawnTradePremove(msg, mine, ctx) {
   const tolerance = msg.tradeTolerance ?? 100;
   for (const t of trades.slice(0, 3)) {
     if (mine.cancelled) return null;
-    const any = await submit({ ...base, moves: [t.capture], multipv: 1, movetime: per, goCmd: `go movetime ${per}` });
+    const any = await submit({ ...base, moves: [t.capture], multipv: 1, movetime: per, goCmd: `go movetime ${per}` }, mine);
     if (mine.cancelled || any.error || !any.lines || !any.lines[0]) continue;
-    const rec = await submit({ ...base, moves: [t.capture], multipv: 1, movetime: per, goCmd: `go movetime ${per} searchmoves ${t.defenders.join(" ")}` });
+    const rec = await submit({ ...base, moves: [t.capture], multipv: 1, movetime: per, goCmd: `go movetime ${per} searchmoves ${t.defenders.join(" ")}` }, mine);
     if (mine.cancelled || rec.error || !rec.lines || !rec.lines[0]) continue;
     const retake = rec.lines[0];
     if (!t.defenders.includes(retake.move)) continue;

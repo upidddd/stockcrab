@@ -1,5 +1,7 @@
 // Chrome: keeps the offscreen engine document open.
 
+importScripts("../background/settings.js");
+
 const OFFSCREEN = "chrome/offscreen.html";
 let creating = null;
 

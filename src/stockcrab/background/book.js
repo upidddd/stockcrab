@@ -2,7 +2,13 @@
 
 let book = null;
 function loadBook() {
-  book ??= fetch(browser.runtime.getURL("assets/openings.json")).then((r) => r.json());
+  book ??= fetch(browser.runtime.getURL("assets/openings.json")).then((r) => {
+    if (!r.ok) throw new Error("opening book HTTP " + r.status);
+    return r.json();
+  }).catch((e) => {
+    book = null; // retry a failed extension asset read, rather than caching a rejected promise
+    throw e;
+  });
   return book;
 }
 
@@ -47,22 +53,26 @@ async function openingNames() {
 }
 
 // A hint that plays the book move while it is not much worse than the engine's move.
-async function hintWithBook(msg) {
-  let moves = [];
-  try {
-    moves = await bookMoves(msg.fen, msg.opening);
-  } catch (e) {
+async function hintWithBook(msg, owner) {
+  // The book cannot hold up (or supersede) the initial engine request.
+  const analysis = submit(msg, owner);
+  const loading = bookMoves(msg.fen, msg.opening).catch((e) => {
     console.error("[stockcrab] opening book", e);
-  }
-  const res = await submit(msg);
-  if (!moves.length || !res || !res.move || res.move === "(none)") return res;
+    return [];
+  });
+  const res = await analysis;
+  if (owner.cancelled || !res?.move || res.move === "(none)" || res.move === "0000") return res;
+  const moves = await loading;
+  if (owner.cancelled || !moves.length) return res;
   const pick = moves[0];
-  let line = (res.lines || []).find((l) => l.move === pick.move) || null;
-  if (!line && !MODELS[modelId].maia) {
-    const check = await submit({ ...msg, multipv: 1, aggression: 0, goCmd: `go movetime ${Math.min(msg.movetime || 500, 500)} searchmoves ${pick.move}` });
+  let line = res.lines.find((l) => l.move === pick.move) || null;
+  if (!line && !res.maia && /^[a-h][1-8][a-h][1-8][qrbn]?$/.test(pick.move)) {
+    const check = await submit({ ...msg, multipv: 1, aggression: 0, goCmd: "go movetime " + Math.min(msg.movetime || 500, 500) + " searchmoves " + pick.move }, owner);
     line = check?.lines?.find((l) => l.move === pick.move) || null;
   }
-  const best = (res.lines || [])[0] || res.chosen;
-  const loss = line && best ? best.score - line.score : 0;
-  return { ...res, book: { ...pick, line, loss, ok: !(loss > (msg.bookMaxLoss ?? 150)) } };
+  if (owner.cancelled) return res;
+  const best = res.lines[0] || res.chosen;
+  const loss = Number.isFinite(line?.score) && Number.isFinite(best?.score) ? best.score - line.score : null;
+  if (loss === null) return res;
+  return { ...res, book: { ...pick, line, loss, ok: loss <= (msg.bookMaxLoss ?? 150) } };
 }

@@ -1,217 +1,132 @@
-// Main loop: read the board, ask the engine, draw the answer.
+// Wires the board reader, analysis session and display together.
+const analysisSession = new AnalysisSession();
+let analysisPort = null;
 
-// Why a position read from the screen cannot exist, or null.
-function fenImpossible(fen) {
-  const rows = fen.split(" ")[0].split("/");
-  if (rows.length !== 8) return "not 8 ranks";
-  const side = (re) => (fen.split(" ")[0].match(re) || []).length;
-  if (side(/[A-Z]/g) > 16 || side(/[a-z]/g) > 16) return "more than 16 pieces of one colour";
-  if (side(/P/g) > 8 || side(/p/g) > 8) return "more than 8 pawns";
-  if (/[Pp]/.test(rows[0]) || /[Pp]/.test(rows[7])) return "a pawn on the first or last rank";
-  return null;
+function invalidateAnalysis() {
+  analysisSession.invalidate();
+  clearAnalysisDisplay();
 }
 
-const kingCount = (fen) => (fen.split(" ")[0].match(/[kK]/g) || []).length;
-const pieceCount = (fen) => (fen.split(" ")[0].match(/[a-z]/gi) || []).length;
+function boardIsUsable(board) {
+  return board?.isConnected && (SITE !== "lichess" || lichessAllowed());
+}
 
-// Retry delay after a failed request: 2 s, 4 s ... 15 s.
-function retryLater(id) {
-  if (id !== requestId) return;
-  retryAt = Date.now() + Math.min(15000, 2000 * 2 ** Math.min(failures, 4));
-  failures++;
-  lastKey = null;
-  candidateKey = null;
+function readAnalysisPlan(board) {
+  const position = readAnalysisPosition(board);
+  if (position.error) return position;
+  const mine = settings.side === "turn" || position.fen.split(" ")[1] === myColour(board);
+  return { position, plan: planAnalysis(position, settings, modelInfo(), searching(settings), mine) };
+}
+
+function publishPosition({ source, fen }) {
+  fenSource = source;
+  lastRead = source + ": " + fen;
+}
+
+// Check the DOM as well as the ticket after an async search; the board can
+// change between polls. Never invalidate a newer search for an old reply.
+function analysisIsCurrent(ticket, invalidate = true) {
+  if (!analysisSession.owns(ticket)) return false;
+  const { board, key, url } = ticket;
+  if (settings.enabled && boardIsUsable(board) && getBoard() === board &&
+      location.href === url && !isHolding(board)) {
+    const result = readAnalysisPlan(board);
+    if (result.plan?.key === key) {
+      publishPosition(result.position);
+      return true;
+    }
+  }
+  if (invalidate) invalidateAnalysis();
+  return false;
+}
+
+function sendAnalysis(message) {
+  if (!analysisPort) {
+    try {
+      const port = browser.runtime.connect();
+      analysisPort = port;
+      port.onDisconnect.addListener(() => {
+        if (analysisPort === port) analysisPort = null;
+      });
+    } catch {}
+  }
+  return browser.runtime.sendMessage(message);
 }
 
 async function tick() {
+  if (!settingsLoaded) return;
   mountPanel();
   updateCrabCursor();
 
   if (!settings.enabled) {
-    if (lastKey !== null) {
-      clearMarks(true);
-      clearEval();
-      current = null;
-      lastView = null;
-      listMoves([]);
-    }
-    lastKey = null;
+    invalidateAnalysis();
     return;
   }
 
   const board = getBoard();
-  placeEval(board);
-  if (!board) {
+  if (!analysisSession.sameLocation(board, location.href)) {
+    analysisSession.setLocation(board, location.href);
+    clearAnalysisDisplay();
+    resetFenMemory();
+  }
+  if (!board?.isConnected) {
+    invalidateAnalysis();
     setStatus("Board not found");
     return;
   }
-  if (SITE === "lichess" && !lichessAllowed()) {
-    if (lastKey !== null) {
-      clearMarks(true);
-      current = null;
-      lastView = null;
-      listMoves([]);
-      lastKey = null;
-    }
+  if (!boardIsUsable(board)) {
+    invalidateAnalysis();
     setStatus("lichess: works vs the computer and in analysis");
     return;
   }
-
-  if (current) {
-    const r = board.getBoundingClientRect();
-    if (current.size !== `${Math.round(r.width)}x${Math.round(r.height)}`) drawMarks(board, current.marks);
-  }
-
   if (isHolding(board)) {
-    candidateKey = null;
+    analysisSession.pause();
     return;
   }
-  if (Date.now() < retryAt) return;
 
-  let fen = readFen(board);
-  if (fenSource === "dom" || fenSource === "lichess") {
-    const checked = sanitiseFen(fen);
-    if (kingCount(fen) === 2 && !checked.ok) {
-      setStatus("Position looks illegal (both kings attacked): the board was misread", "err");
-      return;
-    }
-    if (checked.ok && checked.flipped) {
-      fen = checked.fen;
-      fenSource += "+turn";
-    }
-  }
-  lastRead = `${fenSource} · ${fen}`;
-  if ((fenSource.startsWith("dom") || fenSource.startsWith("lichess")) && fenImpossible(fen)) {
-    candidateKey = null;
+  const read = readAnalysisPlan(board);
+  if (read.error) {
+    invalidateAnalysis();
+    lastRead = "";
+    setStatus("Can't read the board: " + read.error, "err");
     return;
   }
-  if (kingCount(fen) !== 2) {
-    if (lastKey !== null) {
-      clearMarks(true);
-      current = null;
-      lastView = null;
-      listMoves([]);
-      lastKey = null;
-    }
-    setStatus(`Can't read the board (${pieceCount(fen)} pieces found)`, "err");
+  const { plan, position } = read;
+  publishPosition(position);
+  const step = analysisSession.observe(plan.key, Date.now());
+  if (step.replaced) clearAnalysisDisplay();
+  if (step.phase === "steady") {
+    refreshAnalysisDisplay(board);
     return;
   }
-  const key = [fen, ...QUERY_KEYS.map((k) => settings[k]), JSON.stringify((settings.uci || {})[settings.model] || {})].join("|");
-  if (key === lastKey) return;
-  if (key !== candidateKey) {
-    candidateKey = key;
-    return;
-  }
-  lastKey = key;
-  const id = ++requestId;
-  clearMarks(true);
-  current = null;
-  lastView = null;
-  listMoves([]);
+  if (step.phase === "debounce") setStatus("Reading position.");
+  if (step.phase !== "submit") return;
 
-  // "turn" mode: every position is mine
-  const mine = settings.side === "turn" || fen.split(" ")[1] === myColour(board);
-  if (!keepAlive) {
-    try {
-      keepAlive = browser.runtime.connect();
-      keepAlive.onDisconnect.addListener(() => (keepAlive = null));
-    } catch {}
-  }
-  if (!mine && (!settings.premove || !searching(settings))) {
-    setStatus(settings.premove ? "Opponent's turn · premoves need a calculating model" : "Opponent's turn");
+  const { ticket } = step;
+  if (plan.skipped) {
+    setStatus(plan.skipped);
     return;
   }
-  setStatus(mine ? "Thinking…" : `Opponent's turn, checking for a ${settings.premoveMode === "safe" ? "safe " : ""}premove…`, "busy");
-  let res;
-  try {
-    res = await browser.runtime.sendMessage(
-      mine
-        ? {
-            type: "hint", id, fen,
-            elo: settings.elo, movetime: modelInfo().quick ? 20000 : settings.movetime, depth: settings.depth, hash: settings.hash,
-            aggression: modelInfo().crab ? 0 : settings.aggression,
-            multipv: 1 + settings.others,
-            nodes: settings.nodes * 1000, strengthBy: modelInfo().crab ? "elo" : settings.strengthBy, skill: settings.skill,
-            wdl: settings.showWdl, nnue: settings.useNnue,
-            maiaRating: settings.maiaRating, maiaOppo: settings.maiaOppo,
-            uci: (settings.uci || {})[settings.model], quickDepth: settings.quickDepth,
-            character: settings.character, talk: settings.crabTalk,
-            opening: (fen.split(" ")[1] === "w" ? settings.openingWhite : settings.openingBlack).trim(),
-            bookMaxLoss: settings.bookMaxLoss >= 500 ? 1e9 : settings.bookMaxLoss,
-          }
-        : {
-            type: "premove", id, fen,
-            movetime: settings.movetime, hash: settings.hash, gap: settings.safeGap, per: settings.premovePer,
-            mode: settings.premoveMode, likelyCount: settings.likelyCount, likelyWithin: settings.likelyWithin,
-            obviousLead: settings.obviousLead, replyGap: settings.replyGap,
-            pawnTrade: settings.pawnTrade, tradeTolerance: settings.tradeTolerance, nnue: settings.useNnue,
-            uci: (settings.uci || {})[settings.model], character: settings.character,
-          },
-    );
-  } catch (e) {
-    setStatus("Error: " + e.message, "err");
-    console.error("[stockcrab]", e);
-    retryLater(id);
+  const safe = plan.primary.mode === "safe";
+  setStatus(plan.mine ? "Thinking." : "Opponent's turn, checking for a " + (safe ? "safe " : "") + "premove.", "busy");
+  const reply = await runAnalysisQuery(sendAnalysis, ticket, plan.primary);
+  if (!analysisIsCurrent(ticket)) return;
+  if (reply.cancelled) {
+    setStatus("Analysis queued.");
+    analysisSession.failed(ticket, Date.now());
     return;
   }
-  if (!res) {
-    setStatus("No reply from the engine", "err");
-    retryLater(id);
+  if (reply.error) {
+    setStatus(reply.error, "err");
+    if (reply.cause) console.error("[stockcrab]", reply.cause);
+    analysisSession.failed(ticket, Date.now());
     return;
   }
-  if (res.id !== requestId) return;
-  if (res.error) {
-    setStatus(res.error, "err");
-    retryLater(id);
-    return;
-  }
-  failures = 0;
-  if (!mine) {
-    const marks = marksForPremove(res, fen);
-    if (!marks.length) {
-      const why = ["they have several good moves", "your reply needs thought"].includes(res.reason) ? res.reason : null;
-      setStatus(
-        settings.premoveMode === "smart" && why
-          ? `No premove: ${why}`
-          : settings.premoveMode === "safe"
-            ? "Opponent's turn: no safe premove"
-            : "Opponent's turn: no premove",
-      );
-      return;
-    }
-    lastView = { mine, res, fen };
-    show(board, marks, true);
-    setStatus(premoveStatus(res), "ok");
-    return;
-  }
-  if (!res.move || res.move === "(none)") {
-    setStatus("No legal moves (game over?)", "err");
-    return;
-  }
-  lastView = { mine, res, fen };
-  const marks = marksForMyTurn(res, settings.others, fen);
-  setEval((res.lines || [])[0] || res.chosen, fen);
-  placeEval(board);
-  show(board, marks, true);
-  setStatus(bestStatus(marks, res), "ok");
-  if (res.say && settings.crabTalk && modelInfo().crab) setSay(res.say);
-  if (settings.threat && searching(settings)) showThreat(board, fen, id);
+  analysisSession.succeeded(ticket);
+  if (renderAnalysisAnswer(ticket, plan, reply.result) && plan.threat) void submitThreat(ticket, plan.threat);
 }
 
-// The opponent's threat: a short full-strength search of the same position with them to move.
-async function showThreat(board, fen, id) {
-  const tfen = threatFen(fen);
-  if (!tfen) return;
-  let res = null;
-  try {
-    res = await browser.runtime.sendMessage({
-      type: "hint", id, fen: tfen, elo: 3800, movetime: Math.min(1500, Math.max(400, Math.round(settings.movetime / 4))),
-      multipv: 1, aggression: 0, hash: settings.hash, nnue: settings.useNnue, uci: (settings.uci || {})[settings.model],
-    });
-  } catch {}
-  if (!res || res.id !== requestId || !lastView || lastView.fen !== fen || !settings.threat) return;
-  const mark = threatMark(res, fen);
-  if (!mark) return;
-  lastView.threat = mark;
-  show(board, [...marksForMyTurn(lastView.res, settings.others, fen), mark]);
+async function submitThreat(ticket, payload) {
+  const reply = await runAnalysisQuery(sendAnalysis, ticket, payload);
+  if (reply.result && analysisIsCurrent(ticket)) renderThreatAnswer(ticket, reply.result);
 }

@@ -1,12 +1,13 @@
 // Draws the hints (arrows, outlines, cards) over the board.
 
 const fading = new WeakSet();
+let current = null; // marks and geometry of the rendered overlay
 
 // Removes the hints, optionally fading out.
-function clearMarks(fade = false) {
+function clearMarks(fade = false, root = document) {
   const soft = fade && settings.animate;
-  document.querySelectorAll("." + MARK).forEach((el) => {
-    if (fading.has(el)) return;
+  root.querySelectorAll("." + MARK).forEach((el) => {
+    if (soft && fading.has(el)) return;
     if (soft && el.animate) {
       fading.add(el);
       try {
@@ -390,5 +391,5 @@ function drawMarks(board, marks, animate = false) {
       }
     }
   }
-  current = { marks, size: `${Math.round(br.width)}x${Math.round(br.height)}` };
+  current = { marks, bottom: bottomColour(board), size: `${Math.round(br.width)}x${Math.round(br.height)}` };
 }

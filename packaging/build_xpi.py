@@ -1,19 +1,21 @@
 #!/usr/bin/env python3
-"""Packs src/stockcrab into dist/stockcrab-<version>.xpi (a zip with manifest.json at its root)."""
-import json, os, sys, zipfile
+"""Pack the Firefox extension into an XPI archive."""
+import argparse
+from pathlib import Path
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-EXT = os.path.join(ROOT, "src", "stockcrab")
-version = json.load(open(os.path.join(EXT, "manifest.json"), encoding="utf-8"))["version"]
-os.makedirs(os.path.join(ROOT, "dist"), exist_ok=True)
-out = os.path.join(ROOT, "dist", f"stockcrab-{version}.xpi")
-skip = {".DS_Store", "Thumbs.db"}
-with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:
-    for dirpath, dirs, files in os.walk(EXT):
-        dirs.sort()
-        for f in sorted(files):
-            if f in skip:
-                continue
-            full = os.path.join(dirpath, f)
-            z.write(full, os.path.relpath(full, EXT).replace(os.sep, "/"))
-print(f"{out}  {os.path.getsize(out) / 1e6:.1f} MB")
+from common import DEFAULT_DIST, SOURCE, archive, manifest_at, safe_dir, version
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--dist", type=Path, default=DEFAULT_DIST)
+    args = ap.parse_args()
+    try:
+        dist = safe_dir(args.dist)
+        archive(SOURCE, dist / f"stockcrab-{version(manifest_at(SOURCE))}.xpi")
+    except (OSError, KeyError, ValueError) as exc:
+        ap.error(str(exc))
+
+
+if __name__ == "__main__":
+    main()

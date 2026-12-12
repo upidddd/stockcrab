@@ -5,6 +5,34 @@ let turnMemory = { placement: null, turn: null, ep: "-" }; // last position with
 let lichessTurn = null;
 let lastRead = "";
 
+function resetFenMemory() {
+  turnMemory = { placement: null, turn: null, ep: "-" };
+  lichessTurn = null;
+  fenSource = "?";
+  lastRead = "";
+}
+
+// Check structural validity before parsing a site/page-provided position.
+// Accept abbreviated four-field FEN, normalizing its move counters below.
+function fenImpossible(fen) {
+  if (typeof fen !== "string") return "missing position";
+  const [placement, turn, castle, ep, half, full, ...extra] = fen.split(" ");
+  const rows = placement.split("/");
+  if (rows.length !== 8 || rows.some((row) => !/^[1-8prnbqkPRNBQK]+$/.test(row) ||
+    [...row].reduce((n, c) => n + (Number(c) || 1), 0) !== 8)) return "invalid ranks";
+  if (turn !== "w" && turn !== "b") return "invalid turn";
+  if (castle !== "-" && !(castle && /^[KQABCDEFGHkqabcdefgh]+$/.test(castle))) return "invalid castling";
+  if (ep !== "-" && !(ep && /^[a-h][36]$/.test(ep))) return "invalid en passant";
+  if (extra.length || (half !== undefined && !/^\d+$/.test(half)) ||
+    (full !== undefined && !/^[1-9]\d*$/.test(full))) return "invalid move counters";
+  const count = (re) => (placement.match(re) || []).length;
+  if (count(/K/g) !== 1 || count(/k/g) !== 1) return "needs one king of each colour";
+  if (count(/[A-Z]/g) > 16 || count(/[a-z]/g) > 16) return "more than 16 pieces of one colour";
+  if (count(/P/g) > 8 || count(/p/g) > 8) return "more than 8 pawns";
+  if (/[Pp]/.test(rows[0]) || /[Pp]/.test(rows[7])) return "a pawn on the first or last rank";
+  return null;
+}
+
 // En passant square after a double pawn push, if it can be taken.
 function epTarget(bySq, from, to) {
   const norm = (q) => (/^\d\d$/.test(q) ? [Number(q[0]) - 1, Number(q[1])] : [FILES.indexOf(q[0]), Number(q[1])]);
@@ -122,11 +150,12 @@ function readFen(board) {
   } catch {}
   const attr = board.getAttribute("data-sp-fen");
   const stamp = Number(board.getAttribute("data-sp-ts"));
-  if (attr && Date.now() - stamp < 600) candidates.push(["page", attr]);
+  if (attr && Date.now() - stamp >= 0 && Date.now() - stamp < 600) candidates.push(["page", attr]);
   for (const [source, fen] of candidates) {
-    if (fen.split(" ").length >= 4 && placementDiff(fen.split(" ")[0], placement) <= MAX_DRAWN_DIFF) {
+    if (!fenImpossible(fen) && placementDiff(fen.split(" ")[0], placement) <= MAX_DRAWN_DIFF) {
       fenSource = source;
-      return fen;
+      const [pieces, turn, castle, ep, half = "0", full = "1"] = fen.split(" ");
+      return [pieces, turn, castle, ep, half, full].join(" ");
     }
   }
   fenSource = "dom";
@@ -140,7 +169,7 @@ function domFen(board) {
     let sq = null;
     let type = null;
     for (const c of el.classList) {
-      if (/^square-\d\d$/.test(c)) sq = c.slice(7);
+      if (/^square-[1-8]{2}$/.test(c)) sq = c.slice(7);
       else if (/^[wb][pnbrqk]$/.test(c)) type = c;
     }
     if (!sq || !type) return;
@@ -168,7 +197,7 @@ function domFen(board) {
   board.querySelectorAll(".highlight").forEach((el) => {
     if (el.classList.contains(MARK)) return;
     for (const c of el.classList) {
-      const sq = /^square-(\d\d)$/.exec(c)?.[1];
+      const sq = /^square-([1-8]{2})$/.exec(c)?.[1];
       if (sq && !lit.includes(sq)) lit.push(sq);
     }
   });
@@ -200,4 +229,21 @@ function domFen(board) {
     if (bySquare["18"] === "r") castle += "q";
   }
   return `${placement} ${turn} ${castle || "-"} ${ep} 0 1`;
+}
+
+// Observe and normalize a position without querying the engine or rendering.
+function readAnalysisPosition(board) {
+  let fen = readFen(board);
+  const malformed = fenImpossible(fen);
+  if (malformed) return { error: malformed };
+  let source = fenSource;
+  if (source === "dom" || source === "lichess") {
+    const checked = sanitiseFen(fen);
+    if (!checked.ok) return { error: "both kings attacked" };
+    if (checked.flipped) {
+      fen = checked.fen;
+      source += "+turn";
+    }
+  }
+  return { fen, source };
 }

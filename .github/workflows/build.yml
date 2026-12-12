@@ -28,16 +28,22 @@ jobs:
           node-version: "22"
 
       - name: Check
-        run: python3 tools/check.py
+        run: python3 -B tools/check.py
+
+      - name: Test JavaScript behavior
+        run: node --test
 
       - name: Pack for Firefox
-        run: python3 packaging/build_xpi.py
+        run: python3 -B packaging/build_xpi.py
 
       - name: Pack for Chrome
-        run: python3 packaging/build_chrome.py
+        run: python3 -B packaging/build_chrome.py
 
       - name: Pack the light build for phones
-        run: python3 packaging/build_mobile.py --chrome
+        run: python3 -B packaging/build_mobile.py --chrome
+
+      - name: Test all four packages
+        run: python3 -B tests/packaging_tests.py
 
       - uses: actions/upload-artifact@v4
         with:

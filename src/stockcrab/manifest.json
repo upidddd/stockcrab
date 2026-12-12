@@ -22,7 +22,9 @@
   "background": {
     "scripts": [
       "build.js",
+      "background/settings.js",
       "background/engine/models.js",
+      "background/engine/options.js",
       "background/engine/aggression.js",
       "background/engine/strength.js",
       "background/engine/uci-lines.js",
@@ -62,7 +64,12 @@
         "content/hints/evalbar.js",
         "content/ui/status.js",
         "content/hints/show.js",
+        "content/core/analysis-session.js",
+        "content/core/analysis-query.js",
         "content/core/tick.js",
+        "content/ui/panel-style.js",
+        "content/ui/panel-schema.js",
+        "content/ui/panel-config.js",
         "content/ui/panel.js",
         "content/ui/trail.js",
         "content/ui/cursor.js",

@@ -12,6 +12,16 @@ function setStatus(text, kind = "") {
   el.title = "Click: copy the position that was read\n" + lastRead;
 }
 
+// Keep temporary clipboard feedback separate from the changing analysis status.
+const statusFeedbackTimers = new WeakMap();
+function showStatusFeedback(status, text) {
+  clearTimeout(statusFeedbackTimers.get(status));
+  status.dataset.feedback = text;
+  statusFeedbackTimers.set(status, setTimeout(() => {
+    delete status.dataset.feedback;
+    statusFeedbackTimers.delete(status);
+  }, 1200));
+}
 // what StockCrab v1 says about the game, under the status line
 function setSay(text) {
   const el = root()?.querySelector(".say");
