@@ -1,105 +1,130 @@
 // Entry point: loads the saved settings, the Alt+X hotkey, starts the timers.
 
-// saved settings, with migration of old values
-try {
-  browser.storage.local.get("stockcrab").then((r) => {
-    storedJson = {};
-    for (const k of Object.keys(r.stockcrab || {})) storedJson[k] = JSON.stringify(r.stockcrab[k]);
-    try {
-      if (r.stockcrab) {
-        const saved = { ...r.stockcrab };
-        if (saved.engine && !saved.model) saved.model = saved.engine === "lite" ? "sf19-lite" : "sf19-full"; // old saves
-        delete saved.engine;
-        if (saved.colourBest === "#1f9d3a") delete saved.colourBest;
-        if (saved.colourAlt === "#2f6fdd") delete saved.colourAlt;
-        if ((saved.version || 1) < 3 && saved.opacity === 90) delete saved.opacity;
-        if ((saved.version || 1) < 2) delete saved.showSquare;
-        if (saved.colourPremove === "#d62828") delete saved.colourPremove;
-        if ((saved.version || 1) < 9) {
-          // 0.3: the rebrand. The old orange becomes the new red; the crab cursor and comments start off
-          for (const k of ["accent", "colourBest", "colourAlt", "colourOutline"]) if (saved[k] === "#e4572e") delete saved[k];
-          delete saved.crabCursor;
-          delete saved.crabTalk;
-        }
-        // 0.2: one Elo scale 200 – 3800; the old top (3190) meant full strength, below a model's range it played at its lowest
-        if (saved.eloByModel && typeof saved.eloByModel !== "object") delete saved.eloByModel;
-        if ((saved.version || 1) < 4 && Number.isFinite(saved.elo)) {
-          if (saved.elo >= 3190) saved.elo = 3800;
-          else if (saved.elo < 1320 && saved.model !== "fairy") saved.elo = 1320;
-        }
-        Object.assign(settings, saved, { enabled: false });
-        settings.version = DEFAULTS.version;
-        settings.sections = { ...DEFAULTS.sections, ...(r.stockcrab.sections || {}) };
-        if (!settings.presets || typeof settings.presets !== "object") settings.presets = {};
-        if (!settings.uci || typeof settings.uci !== "object") settings.uci = {};
-        for (const k of Object.keys(settings)) if (!(k in DEFAULTS)) delete settings[k]; // settings that no longer exist
-        try {
-          for (const c of CONTROLS) {
-            // keep saved values inside the slider ranges
-            if (c.type === "range" && !(Number.isFinite(settings[c.key]) && settings[c.key] >= c.min && settings[c.key] <= c.max)) {
-              settings[c.key] = Math.min(c.max, Math.max(c.min, Number.isFinite(Number(settings[c.key])) ? Number(settings[c.key]) : DEFAULTS[c.key]));
-            }
-            // a value no control offers (an old model name, a broken colour) goes back to the default
-            if ((c.type === "select" || c.type === "modelpick") && !c.opts.some(([v]) => v === settings[c.key])) settings[c.key] = DEFAULTS[c.key];
-            if (c.type === "color" && !/^#[0-9a-f]{6}$/i.test(settings[c.key])) settings[c.key] = DEFAULTS[c.key];
-          }
-        } catch {}
-      }
-      normalizeStrength(); // each model's own Elo, inside the range it supports
-      syncPanel();
-      if (root()) {
-        loadUciOptions();
-        refreshUpdate(false);
-      }
-    } finally {
-      settingsLoaded = true;
+// Saved settings, with migration of old values.
+function applySavedSettings(raw, enabled = false) {
+  const saved = isSettingsMap(raw) ? { ...raw } : {};
+  const migrationKeys = [];
+  function migrate(key, value = DEFAULTS[key]) {
+    saved[key] = value;
+    migrationKeys.push(key);
+  }
+  const oldVersion = Number.isInteger(saved.version) ? saved.version : 1;
+  if (oldVersion < DEFAULTS.version && saved.engine && !saved.model) migrate("model", saved.engine === "lite" ? "sf19-lite" : "sf19-full");
+  if (oldVersion < DEFAULTS.version && saved.colourBest === "#1f9d3a") migrate("colourBest");
+  if (oldVersion < DEFAULTS.version && saved.colourAlt === "#2f6fdd") migrate("colourAlt");
+  if (oldVersion < 3 && saved.opacity === 90) migrate("opacity");
+  if (oldVersion < DEFAULTS.version && saved.colourPremove === "#d62828") migrate("colourPremove");
+  if (oldVersion < 9) {
+    for (const key of ["accent", "colourBest", "colourAlt", "colourOutline"]) {
+      if (saved[key] === "#e4572e") migrate(key);
     }
-  });
-} catch {}
-
-// Other open chess tabs share these preferences. Keep their controls and behavior in step with storage updates.
-try {
-  browser.storage.onChanged.addListener((changes, area) => {
-    const change = area === "local" && changes.stockcrab;
-    const saved = change && change.newValue;
-    if (!settingsLoaded || !saved || typeof saved !== "object") return;
-
-    const old = change.oldValue || {};
-    const enabled = settings.enabled; // the master switch remains local to this page
-    const oldModel = settings.model;
-    let updated = false;
-    for (const k of Object.keys(DEFAULTS)) {
-      if (k === "enabled") continue;
-      const previous = JSON.stringify(old[k]);
-      // Keep a local edit that has not reached storage yet; otherwise accept the new shared value.
-      if (storedJson[k] !== undefined && storedJson[k] !== previous) continue;
-      const value = Object.prototype.hasOwnProperty.call(saved, k) ? saved[k] : DEFAULTS[k];
-      if (JSON.stringify(settings[k]) !== JSON.stringify(value)) updated = true;
-      settings[k] = value;
-      storedJson[k] = JSON.stringify(value);
+    if (Object.hasOwn(saved, "crabCursor")) migrate("crabCursor");
+    if (Object.hasOwn(saved, "crabTalk")) migrate("crabTalk");
+  }
+  // Old Elo scale: the top (3190) meant full strength.
+  if (oldVersion < 4 && Number.isFinite(saved.elo)) {
+    if (saved.elo >= 3190) migrate("elo", 3800);
+    else if (saved.elo < 1320 && saved.model !== "fairy") migrate("elo", 1320);
+  }
+  Object.assign(settings, JSON.parse(JSON.stringify(DEFAULTS)));
+  for (const key of Object.keys(DEFAULTS)) {
+    if (Object.prototype.hasOwnProperty.call(saved, key)) settings[key] = saved[key];
+  }
+  settings.enabled = enabled;
+  settings.version = DEFAULTS.version;
+  for (const [key] of settingsMapDepth) {
+    const map = isSettingsMap(settings[key]) ? settings[key] : {};
+    settings[key] = Object.fromEntries(Object.entries(map).filter(([name]) => safeSettingsKey(name)));
+  }
+  settings.sections = { ...DEFAULTS.sections, ...settings.sections };
+  for (const [key, value] of Object.entries(DEFAULTS)) {
+    if (typeof value === "boolean" && typeof settings[key] !== "boolean") settings[key] = value;
+    if (typeof value === "string" && typeof settings[key] !== "string") settings[key] = value;
+    if (typeof value === "number" && !Number.isFinite(settings[key])) {
+      settings[key] = settings[key] !== null && Number.isFinite(Number(settings[key])) ? Number(settings[key]) : value;
     }
-    settings.enabled = enabled;
-    if (!updated) return;
+  }
+  for (const c of CONTROLS) {
+    if (c.type === "range") settings[c.key] = Math.min(c.max, Math.max(c.min, settings[c.key]));
+    if ((c.type === "select" || c.type === "modelpick") && !c.opts.some(([v]) => v === settings[c.key])) settings[c.key] = DEFAULTS[c.key];
+    if (c.type === "color" && !/^#[0-9a-f]{6}$/i.test(settings[c.key])) settings[c.key] = DEFAULTS[c.key];
+  }
+  normalizeStrength();
+  observedSettings = snapshotSettings();
+  settingsMigration = undefined;
+  if (!Number.isInteger(saved.version) || saved.version < DEFAULTS.version) {
+    settingsMigration = {
+      from: saved.version ?? null,
+      to: DEFAULTS.version,
+      ops: migrationKeys.map((key) => ({ path: [key], value: observedSettings[key] })),
+    };
+  }
+  settingsLoaded = true;
+}
 
-    settings.sections = { ...DEFAULTS.sections, ...(settings.sections || {}) };
-    if (!settings.presets || typeof settings.presets !== "object") settings.presets = {};
-    if (!settings.uci || typeof settings.uci !== "object") settings.uci = {};
-    normalizeStrength();
-    lastKey = null;
-    candidateKey = null;
-    syncPanel();
-    if (settings.enabled) {
-      if (settings.model !== oldModel) sendEngineChoice();
-      rerender();
-      placeEval(getBoard());
-    }
+async function loadSettings() {
+  let raw;
+  try {
+    raw = (await browser.storage.local.get("stockcrab"))?.stockcrab;
+  } catch {
+    if (extensionAlive()) setTimeout(loadSettings, 1000);
+    return;
+  }
+  applySavedSettings(raw);
+  syncPanel();
+  if (root()) {
     loadUciOptions();
-    save();
+    refreshUpdate(false);
+  }
+}
+// Read the newest committed snapshot once local writes settle, not a stale event
+// payload. Do not write anything back or overwrite a tab's own master switch.
+let settingsSyncNeeded = false;
+let settingsSyncRunning = false;
+async function syncStoredSettings() {
+  if (!settingsLoaded || settingsSyncRunning || savingSettings || pendingSettings.size) return;
+  settingsSyncRunning = true;
+  const revision = settingsWriteRevision;
+  settingsSyncNeeded = false;
+  try {
+    const raw = (await browser.storage.local.get("stockcrab"))?.stockcrab;
+    if (revision !== settingsWriteRevision || savingSettings || pendingSettings.size) {
+      settingsSyncNeeded = true;
+      return;
+    }
+    if (settingsSyncNeeded) return; // another storage event arrived during the read
+    const old = JSON.stringify(observedSettings);
+    const oldModel = settings.model;
+    applySavedSettings(raw, settings.enabled);
+    if (JSON.stringify(observedSettings) === old) return;
+    syncPanel();
+    if (settings.enabled && root()) {
+      rerender();
+      const board = getBoard();
+      if (board) placeEval(board);
+    }
+    if (oldModel !== settings.model && root()) loadUciOptions();
+  } catch {
+    // A later write, storage event or navigation will reconcile the state.
+  } finally {
+    settingsSyncRunning = false;
+    if (settingsSyncNeeded) void syncStoredSettings();
+  }
+}
+try {
+  browser.storage.onChanged?.addListener((changes, area) => {
+    if (area === "local" && Object.hasOwn(changes, "stockcrab")) {
+      settingsSyncNeeded = true;
+      void syncStoredSettings();
+    }
   });
 } catch {}
+void loadSettings().then(() => {
+  if (settingsSyncNeeded) void syncStoredSettings();
+});
 
 document.addEventListener("keydown", (e) => {
-  if (!extensionAlive() || !settings.hotkey || !e.altKey || e.ctrlKey || e.metaKey || e.code !== "KeyX") return;
+  if (!settingsLoaded || MOBILE || !extensionAlive() || !settings.hotkey || !e.altKey || e.ctrlKey || e.metaKey || e.code !== "KeyX") return;
   const t = e.target;
   if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
   e.preventDefault();

@@ -1,20 +1,22 @@
-// Tracks a piece held by the mouse, so the board is not read mid-drag.
+// Tracks the board and pointer that initiated a drag.
 
-let pointerDown = false;
-let pointerAt = 0; // pointerdown time; a lost pointerup expires
-let releasedAt = 0;
+let heldPointer = null;
+let releasedPointer = null;
 document.addEventListener("pointerdown", (e) => {
-  const b = getBoard();
-  if (b && e.composedPath && e.composedPath().includes(b)) {
-    pointerDown = true;
-    pointerAt = Date.now();
+  const board = getBoard();
+  if (heldPointer?.board === board && Date.now() - heldPointer.at < 20000) return;
+  if (board && e.button === 0 && e.composedPath().includes(board)) {
+    heldPointer = { board, id: e.pointerId, at: Date.now() };
   }
 }, true);
-const release = () => {
-  if (pointerDown) releasedAt = Date.now();
-  pointerDown = false;
+const release = (e) => {
+  if (!heldPointer || (e.pointerId !== undefined && e.pointerId !== heldPointer.id)) return;
+  releasedPointer = { board: heldPointer.board, at: Date.now() };
+  heldPointer = null;
 };
-for (const ev of ["pointerup", "pointercancel", "dragend", "mouseup"]) document.addEventListener(ev, release, true);
+for (const ev of ["pointerup", "pointercancel", "dragend"]) document.addEventListener(ev, release, true);
 window.addEventListener("blur", release);
 const isHolding = (board) =>
-  (pointerDown && Date.now() - pointerAt < 20000) || Date.now() - releasedAt < 200 || !!(board.querySelector && board.querySelector(".dragging, .piece.dragging, piece.dragging"));
+  (heldPointer?.board === board && Date.now() - heldPointer.at < 20000) ||
+  (releasedPointer?.board === board && Date.now() - releasedPointer.at < 200) ||
+  !!board.querySelector(".dragging");

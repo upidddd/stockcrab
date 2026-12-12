@@ -3,7 +3,6 @@
 // Premove styles: "safe", "likely", "smart".
 const SAFE_GAP_CP = 25;
 const PREMOVE_BUDGET_MS = 25000;
-let job = null;
 
 const isWhitePiece = (p) => p === p.toUpperCase();
 
@@ -16,7 +15,7 @@ async function analysePremove(msg, mine, ctx) {
 
   // opponent's legal moves
   const listDepth = msg.mode === "smart" || msg.mode === "likely" ? 8 : 4;
-  const all = await submit({ ...base, multipv: 256, movetime: 2500, goCmd: `go depth ${listDepth}` });
+  const all = await submit({ ...base, multipv: 256, movetime: 2500, goCmd: `go depth ${listDepth}` }, mine);
   if (mine.cancelled || all.error || !all.lines) return none(all.error ? "error" : "cancelled", { error: all.error });
   ctx.all = all;
   const theirMoves = all.lines.map((l) => l.move);
@@ -39,7 +38,7 @@ async function analysePremove(msg, mine, ctx) {
       if (Date.now() - started > PREMOVE_BUDGET_MS) break;
       const t = i === 0 ? per * 2 : per;
       const mpv = msg.mode === "smart" && i === 0 ? 2 : 1;
-      const r = await submit({ ...base, moves: [likely[i].move], multipv: mpv, movetime: t, goCmd: `go movetime ${t}` });
+      const r = await submit({ ...base, moves: [likely[i].move], multipv: mpv, movetime: t, goCmd: `go movetime ${t}` }, mine);
       if (mine.cancelled || r.error || !r.lines) return none(r.error ? "error" : "cancelled", { error: r.error });
       const best = r.lines[0];
       if (!best) {
@@ -84,7 +83,7 @@ async function analysePremove(msg, mine, ctx) {
   for (const theirs of theirMoves) {
     if (mine.cancelled) return none("cancelled");
     if (Date.now() - started > PREMOVE_BUDGET_MS) return none("too many replies to check", { tested });
-    const r = await submit({ ...base, moves: [theirs], multipv: 2, movetime: per, goCmd: `go movetime ${per}` });
+    const r = await submit({ ...base, moves: [theirs], multipv: 2, movetime: per, goCmd: `go movetime ${per}` }, mine);
     if (mine.cancelled || r.error || !r.lines) return none(r.error ? "error" : "cancelled", { error: r.error });
     const [best, second] = r.lines;
     if (!best) return none(`${theirs} ends the game`, { tested });

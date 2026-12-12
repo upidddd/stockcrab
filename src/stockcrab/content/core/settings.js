@@ -71,7 +71,7 @@ const DEFAULTS = {
   theme: "auto", // "auto", "light" or "dark"
   accent: "#d62828", // panel, HUD and cursor trail
   cursorTrail: false,
-  crabCursor: false, // the crab as the mouse pointer while StockCrab v1 gives the hints
+  crabCursor: false, // the purple crab as the mouse pointer while StockCrab v1 gives the hints
   corner: "br",
   hotkey: true,
   showHud: false,
@@ -81,38 +81,73 @@ const DEFAULTS = {
   presets: {}, // saved configs: name -> settings
 };
 let settings = JSON.parse(JSON.stringify(DEFAULTS));
-let lastKey = null;
-let candidateKey = null;
-let requestId = 0;
-let keepAlive = null;
-let failures = 0; // consecutive failures, for the retry delay
-let retryAt = 0;
-let current = null; // { marks, size } drawn now
-let lastView = null; // last answer, for redraws
 
-// Nothing is written before the saved settings were read, and only the settings that changed on this page are written,
-// on top of what the storage holds right now: a page that still has the defaults (or an old copy of the settings) cannot
-// wipe what another page saved.
+// Stage changes against the effective (normalized) starting values, not just raw saved keys.
 let settingsLoaded = false;
-let storedJson = {}; // per setting, what the storage held when this page last read or wrote it
-let writing = Promise.resolve();
+let observedSettings;
+let settingsMigration;
+let pendingSettings = new Map();
+let savingSettings = false;
+let settingsWriteRevision = 0;
+let settingsRetry = null;
+let settingsRetryDelay = 250;
+const settingsMapDepth = new Map([
+  ["eloByModel", 1], ["skillByModel", 1], ["sections", 1], ["presets", 1], ["uci", 2],
+]);
+const safeSettingsKey = (key) => !["__proto__", "prototype", "constructor"].includes(key);
+const isSettingsMap = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
+
+function snapshotSettings() {
+  const keys = Object.keys(DEFAULTS).filter((k) => k !== "enabled" && k !== "version");
+  return Object.fromEntries(keys.map((k) => [k, JSON.parse(JSON.stringify(settings[k] ?? DEFAULTS[k]))]));
+}
+
+function settingsDiff(path, before, after, depth, out) {
+  if (depth) {
+    const oldMap = isSettingsMap(before) ? before : {};
+    const newMap = isSettingsMap(after) ? after : {};
+    for (const key of new Set([...Object.keys(oldMap), ...Object.keys(newMap)])) {
+      if (safeSettingsKey(key)) settingsDiff([...path, key], oldMap[key], newMap[key], depth - 1, out);
+    }
+  } else if (JSON.stringify(before) !== JSON.stringify(after)) {
+    out.set(JSON.stringify(path), after === undefined ? { path, remove: true } : { path, value: after });
+  }
+}
+
+async function flushSettings() {
+  if (savingSettings || settingsRetry !== null || !pendingSettings.size) return;
+  savingSettings = true;
+  const batch = pendingSettings;
+  pendingSettings = new Map();
+  try {
+    const result = await browser.runtime.sendMessage({
+      type: "stockcrab-settings-patch", ops: [...batch.values()], migration: settingsMigration,
+    });
+    if (!result?.ok) throw new Error("Settings write failed");
+    settingsMigration = undefined;
+    settingsRetryDelay = 250;
+  } catch {
+    // Newer changes to the same key beat failed older changes.
+    pendingSettings = new Map([...batch, ...pendingSettings]);
+    settingsRetry = setTimeout(() => {
+      settingsRetry = null;
+      void flushSettings();
+    }, settingsRetryDelay);
+    settingsRetryDelay = Math.min(4000, settingsRetryDelay * 2);
+  } finally {
+    savingSettings = false;
+  }
+  if (settingsRetry === null && pendingSettings.size) void flushSettings();
+  else if (settingsRetry === null && settingsSyncNeeded) void syncStoredSettings();
+}
 
 function save() {
   if (!settingsLoaded) return;
-  try {
-    const changed = {};
-    for (const k of Object.keys(settings)) {
-      // The master switch is per page and intentionally starts off after a page reload.
-      if (k === "enabled") continue;
-      const json = JSON.stringify(settings[k]);
-      if (storedJson[k] === json) continue;
-      changed[k] = settings[k];
-      storedJson[k] = json;
-    }
-    if (!Object.keys(changed).length) return;
-    writing = writing
-      .then(() => browser.storage.local.get("stockcrab"))
-      .then((r) => browser.storage.local.set({ stockcrab: { ...(r && r.stockcrab), ...changed } }))
-      .catch(() => {});
-  } catch {}
+  const snapshot = snapshotSettings();
+  settingsWriteRevision++;
+  for (const [key, next] of Object.entries(snapshot)) {
+    settingsDiff([key], observedSettings[key], next, settingsMapDepth.get(key) || 0, pendingSettings);
+  }
+  observedSettings = snapshot;
+  void flushSettings();
 }

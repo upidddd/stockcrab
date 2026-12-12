@@ -27,64 +27,38 @@ Names used in the README, in the code headers (the one-line comment at the top o
 
 ### Content scripts, in load order
 
-| # | Component | File | What it does |
-|---|---|---|---|
-| 1 | Build flag | `build.js` | `BUILD`: `"desktop"` or `"mobile"` (StockCrab Lite) |
-| 2 | Constants | `content/core/constants.js` | panel id, mark class, logo, which site this is |
-| 3 | Hold tracker | `content/core/hold.js` | knows when a piece is in the user's hand |
-| 4 | Board finder | `content/board/find.js` | the game's board element |
-| 5 | Settings | `content/core/settings.js` | defaults (smaller ones in Lite), shared state, saving |
-| 6 | Orientation | `content/board/orientation.js` | which colour is at the bottom, which colour the user plays |
-| 7 | Board reader | `content/board/reader.js` | reads the position (chess.com), repairs the side to move, legality checks |
-| 8 | Lichess reader | `content/board/lichess.js` | reads the position from chessground |
-| 9 | Move finder | `content/board/moves.js` | plays a move on a board map, finds which move led from one position to the next |
-| 10 | Hint painter | `content/hints/draw.js` | arrows, outlines, cards, the dashed threat arrow, the blur layer |
-| 11 | Score text | `content/hints/score.js` | how a score is written (pawns, centipawns, win chance) |
-| 12 | Mark builder | `content/hints/marks.js` | engine answer → marks to draw; the best line as text; the threat position |
-| 13 | Evaluation bar | `content/hints/evalbar.js` | White's winning chances beside the board |
-| 14 | Status line and move list | `content/ui/status.js` | the line and the list in the panel |
-| 15 | Show and rerender | `content/hints/show.js` | draws and lists marks; redraws after a look setting changes |
-| 16 | Main loop | `content/core/tick.js` | every 250 ms: read, ask, draw; the threat search; retry after a failure |
-| 17 | Panel | `content/ui/panel.js` | the settings panel and the HUD (shadow DOM); the bottom sheet in Lite |
-| 18 | Cursor trail | `content/ui/trail.js` | a ribbon behind the mouse pointer |
-| 19 | Entry point | `content/core/main.js` | loads the saved settings, the hotkey, the timers |
+The manifest defines the exact script order. These are the stable boundaries:
 
-### Background scripts, in load order
+| Component | Files | Responsibility |
+|---|---|---|
+| Board readers | `content/board/` | Find and read the board, validate FEN, infer orientation and side to move. |
+| Analysis session | `content/core/analysis-session.js` | Track a board and navigation, debounce an observed position, issue request tickets, and keep retry backoff local to the position. Independent of the DOM. |
+| Query construction | `content/core/analysis-query.js` | Take a settings snapshot and build the matching request and cache key. |
+| Controller | `content/core/tick.js` | Poll the board, send work to the background, accept results only for the current ticket, and pass them to the view. |
+| View | `content/hints/`, `content/ui/status.js` | Turn engine replies into marks, evaluation and text; clear stale output on invalidation. |
+| Panel | `content/ui/panel{,-schema,-config,-style}.js` | Keep control definitions, config parsing, and CSS separate from DOM and event handlers. |
+| Settings client | `content/core/{settings,main}.js` | Load and migrate saved preferences, send changed keys, retry failed writes. Enabled state belongs to the current tab. |
 
-| # | Component | File | What it does |
-|---|---|---|---|
-| 1 | Build flag | `build.js` | `BUILD`: `"desktop"` or `"mobile"` (StockCrab Lite) |
-| 2 | Engine registry | `background/engine/models.js` | the engine builds (only the small ones in Lite), the state of the running engine |
-| 3 | Aggression picker | `background/engine/aggression.js` | a sharper move among nearly equal ones |
-| 4 | Strength | `background/engine/strength.js` | the Elo scale 200 – 3800: the engine's own limit, the pick below it, the node budget above it |
-| 5 | UCI line builder | `background/engine/uci-lines.js` | exact scores only, lines from the last complete depth |
-| 6 | Search runner | `background/engine/search.js` | one search: options, position, `go`, the answer |
-| 7 | Engine boot and recovery | `background/engine/boot.js` | starts the worker, falls back, restarts after a crash |
-| 8 | Search queue | `background/engine/queue.js` | one search at a time, a newer request replaces the waiting one |
-| 9 | Premove analyst | `background/premove/analysis.js` | the reply worth premoving (safe, likely, smart) |
-| 10 | Pawn-trade rule | `background/premove/pawn-trades.js` | the rule-based pawn retake |
-| 11 | Premove runner | `background/premove/run.js` | one premove request |
-| 12 | Opening book | `background/book.js` | book moves of the chosen opening (`assets/openings.json`), checked against the engine |
-| 13 | Update checker | `background/updates.js` | the latest GitHub release; Firefox installs it through `update_url` |
-| 14 | Message router | `background/main.js` | switches engines, answers the content scripts, keeps the page alive |
+### Background scripts
+
+| Component | Files | Responsibility |
+|---|---|---|
+| Settings writer | `background/settings.js` | Serialize storage patches across all tabs, including individual entries in nested maps. Firefox runs it in the background page; Chromium runs it in the service worker. |
+| Engine and queue | `background/engine/` | Own the UCI worker lifecycle, searches, fallback models, request settlement, and parsing. |
+| Composite analysis | `background/{main,book}.js`, `background/premove/` | Route messages, opening lines, and premove work. |
+| Release information | `background/updates.js` | Look up the latest published release. |
 
 ## How a hint happens
 
-1. **Main loop** (`tick`) wakes up every 250 ms. If a piece is held (**Hold tracker**) it waits.
-2. **Board finder** and **Board reader** (or **Lichess reader**) produce a FEN. **Orientation** says whether it is the user's turn.
-   A position has to stay the same for two ticks before it is used.
-3. The loop sends a message to the **Message router**: `hint` (my turn) or `premove` (their turn).
-4. The router passes it to the **Search queue**, the **Search runner** talks UCI to the engine worker, the **UCI line builder**
-   turns the engine's `info` lines into the answer, and the answer goes back.
-5. **Mark builder** makes marks out of it, **Hint painter** draws them, and the **Panel** lists them.
-
-Messages from the content scripts to the background: `status`, `engine` (switch model), `hint` (with `opening` it goes through the **Opening book**), `premove`, `openings` (names for the panel), `options` (the engine options a model reported), `update` and `install-update`.
+The controller polls every 250 ms. With a stable board and no piece in the hand, it builds a position and settings
+snapshot. The engine queue runs the request. Before painting its reply, the controller checks that the ticket,
+board, position and settings are still current. A flip or resize can redraw the accepted result without another search.
 
 ## Adding or moving a file
 
 1. Put the script in the right folder and give it a one-line comment at the top saying what it is for.
 2. Add it to `manifest.json` (`content_scripts[0].js` or `background.scripts`) at the right place in the load order.
-3. Run `python3 tools/check.py`. It fails if a script is missing from the manifest or the manifest names a file that is not there.
+3. Run `python3 tools/check.py` to verify manifests, scripts and engine resources; run `node --test` for the behavioral suite.
 
 Top-level code that runs at load time belongs in the entry points (`content/core/main.js`, `background/main.js`, and
 `engine/boot.js` for the engine start), because they load last, when everything else exists.
@@ -115,6 +89,7 @@ ancestor clips with rounded corners, and chess.com's board does.
 `packaging/build_mobile.py` copies the extension to `dist/mobile/` with only the engine files of the models marked
 `mobile: true` in `background/engine/models.js`, rewrites `build.js` to `const BUILD = "mobile";` and gives the add-on
 its own id (`stockcrab-lite@local`), so it installs next to the full version and updates from the same `updates.json`.
+The Lite packer uses Node.js to read that registry.
 With `BUILD === "mobile"` the registry drops the other models, the defaults are lighter (Stockfish 19 Lite, 3 s, 32 MB,
 no blur), the panel is a sheet along the bottom of the screen that starts folded, and the controls marked `desktop: true`
 (cursor trail, HUD, hotkey, corner, blur) are left out. `--chrome` also builds it for Chromium.
@@ -124,4 +99,15 @@ no blur), the panel is a sheet along the bottom of the screen that starts folded
 `python3 packaging/build_xpi.py` writes `dist/stockcrab-<version>.xpi`, `python3 packaging/build_chrome.py` writes `dist/chrome/`
 and `dist/stockcrab-chrome-<version>.zip`, `python3 packaging/build_mobile.py --chrome` writes `dist/stockcrab-lite-<version>.xpi`
 and `dist/stockcrab-lite-chrome-<version>.zip`. The GitHub workflow in `.github/workflows/build.yml` runs the check and every
-packing on every push, and attaches the files to the release when a `v*` tag is pushed.
+packing on every push, and attaches the files to the release when a `v*` tag is pushed. Pass `--dist <scratch-directory>` to build all variants without touching the local unpacked installation. Run `python3 tests/packaging_tests.py --dist <scratch-directory>` against those artifacts.
+
+
+## Browser smoke test
+
+With Playwright and Chromium available locally, run `node tools/browser-smoke.cjs`. It builds an unpacked test
+extension in a temporary folder, starts a separate browser profile, and uses a localhost analysis board. It
+checks real Stockfish output, overlay cleanup, and settings persistence across two tabs. Pass `--lite` for Chromium Lite. It does not install
+the extension into your regular browser, use a chess account, or test Firefox.
+Use `SC_PLAYWRIGHT` for an existing Playwright module path or `SC_CHROMIUM` for a specific Chromium executable.
+
+See [the refactor plan](refactor-plan.md) for sequencing and remaining work.
