@@ -9,13 +9,11 @@
 
 namespace Stockfish {
 
-// Next UCI line posted to the worker.
 std::string sc_getline();
 
-// Handles stop/ponderhit/isready during a search.
 void sc_yield(bool force = false);
 
-} // namespace Stockfish
+}
 
 #endif // SC_SINGLE_THREAD
 

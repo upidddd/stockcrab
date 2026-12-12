@@ -1,6 +1,3 @@
-// Plays moves on a board map and finds the move between two positions.
-
-// Plays a UCI move on a board map (no legality check).
 function applyUci(map, move) {
   const from = move.slice(0, 2);
   const to = move.slice(2, 4);
@@ -37,7 +34,6 @@ function placementOf(map) {
   return rows.join("/");
 }
 
-// The move between two positions, or null.
 function inferPlayed(before, after) {
   if (!before || !after) return null;
   const map0 = boardOf(before);

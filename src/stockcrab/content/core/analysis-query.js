@@ -1,5 +1,3 @@
-// Translate one sampled position + settings into an engine request snapshot.
-// The deduplication key is derived from the actual payload, not UI controls.
 function planAnalysis(position, opts, engine, canSearch, mine) {
   const { fen } = position;
   const uci = opts.uci?.[opts.model];

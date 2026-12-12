@@ -1,18 +1,15 @@
-// Opening book: the lichess opening list, and hints that follow a chosen opening.
-
 let book = null;
 function loadBook() {
   book ??= fetch(browser.runtime.getURL("assets/openings.json")).then((r) => {
     if (!r.ok) throw new Error("opening book HTTP " + r.status);
     return r.json();
   }).catch((e) => {
-    book = null; // retry a failed extension asset read, rather than caching a rejected promise
+    book = null; // retry a failed read instead of caching the rejected promise
     throw e;
   });
   return book;
 }
 
-// Which lines a choice allows: "Any book line", "Gambits", or an opening name (with its variations).
 function bookFilter(choice) {
   if (!choice) return null;
   const want = choice.trim().toLowerCase();
@@ -24,7 +21,6 @@ function bookFilter(choice) {
   };
 }
 
-// Book moves in a position, the one that keeps the most chosen lines first (for Gambits: one that starts a gambit right away).
 async function bookMoves(fen, choice) {
   const ok = bookFilter(choice);
   if (!ok) return [];
@@ -44,7 +40,6 @@ async function bookMoves(fen, choice) {
     .sort((x, y) => (gambits ? y.now - x.now : 0) || y.count - x.count);
 }
 
-// Opening names for the panel: families first, then every line.
 async function openingNames() {
   const b = await loadBook();
   const full = [...new Set(b.names.map(([, n]) => n))];
@@ -52,9 +47,7 @@ async function openingNames() {
   return [...families.sort(), ...full.filter((n) => !families.includes(n)).sort()];
 }
 
-// A hint that plays the book move while it is not much worse than the engine's move.
 async function hintWithBook(msg, owner) {
-  // The book cannot hold up (or supersede) the initial engine request.
   const analysis = submit(msg, owner);
   const loading = bookMoves(msg.fen, msg.opening).catch((e) => {
     console.error("[stockcrab] opening book", e);

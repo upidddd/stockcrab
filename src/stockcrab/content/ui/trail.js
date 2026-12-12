@@ -1,6 +1,4 @@
-// Cursor trail: a thin ribbon behind the mouse pointer that narrows to its tail and pulls back when the mouse stops.
-
-const TRAIL_LIFE = 180; // ms a point stays in the ribbon
+const TRAIL_LIFE = 180; // ms
 const TRAIL_WIDTH = 4.4; // px at the pointer
 let trailCanvas = null;
 let trailPts = [];
@@ -13,7 +11,6 @@ function trailSize() {
   trailCanvas.getContext("2d").setTransform(dpr, 0, 0, dpr, 0, 0);
 }
 
-// The ribbon as one filled outline: left edge forward, round head, right edge back.
 function trailStep(now) {
   const ctx = trailCanvas.getContext("2d");
   ctx.clearRect(0, 0, innerWidth, innerHeight);

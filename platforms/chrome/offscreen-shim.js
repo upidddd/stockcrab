@@ -1,5 +1,3 @@
-// Chrome: `browser.runtime` for the background scripts in the offscreen document.
-
 globalThis.browser = {
   runtime: {
     getURL: (path) => chrome.runtime.getURL(path),

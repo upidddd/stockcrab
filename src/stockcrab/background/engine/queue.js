@@ -1,5 +1,3 @@
-// Owns exactly one UCI search and one waiting request, with independent wait/search deadlines.
-
 const STOP_GRACE_MS = 2000;
 let activeSearch = null;
 let waitingSearch = null;
@@ -77,7 +75,7 @@ function stopActiveSearch() {
   if (!previous || previous.draining) return;
   previous.draining = true;
   finishRequest(previous, cancelledSearch(previous.id));
-  // Keep the slot until bestmove acknowledges stop. If absent, discard the worker stream.
+  // keep the slot until bestmove acks the stop, otherwise drop the worker
   previous.timer = setTimeout(() => {
     if (activeSearch === previous) restartEngine("engine did not acknowledge stop");
   }, STOP_GRACE_MS);

@@ -1,5 +1,3 @@
-// StockCrab panel styles for desktop and Lite.
-
 const PANEL_CSS = `
   :host { all: initial; color-scheme: light dark; --accent: #d62828; }
   * { box-sizing: border-box; }
@@ -115,7 +113,6 @@ const PANEL_CSS = `
   .pre-msg:empty, .upd-msg:empty { display: none; }
   .ctl[hidden] { display: none; }
 
-  /* the model list with the StockCrab mark */
   .mp-btn { display: flex; align-items: center; gap: 6px; cursor: pointer; max-width: 170px; text-align: left; }
   .mobile .mp-btn { max-width: 60%; }
   .mp-btn .mp-name { flex: 1; min-width: 0; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -131,7 +128,6 @@ const PANEL_CSS = `
   .mp-list button:hover, .mp-list button:focus-visible { background: var(--soft); outline: none; }
   .mp-list button[aria-selected="true"] { color: var(--accent); font-weight: 600; }
 
-  /* what the crab says */
   .say { margin-top: 6px; display: flex; align-items: center; gap: 7px; font-size: 11.5px; color: var(--fg); font-style: italic; }
   .say[hidden], .off .say { display: none; }
   .say-ic { display: inline-flex; width: 16px; height: 16px; flex: none; }
@@ -170,7 +166,6 @@ const PANEL_CSS = `
   .off .status, .off .moves, .collapsed .body { display: none; }
   @media (max-width: 640px) { .box { left: 8px !important; right: 8px !important; width: auto; max-height: 60vh; } }
 
-  /* the light build: a sheet along the bottom of the screen, sized for fingers */
   .box.mobile {
     left: 0 !important; right: 0 !important; top: auto !important; bottom: 0 !important; width: auto; max-height: 58vh;
     border-radius: 0; border-width: 1px 0 0; padding: 10px 14px calc(10px + env(safe-area-inset-bottom)); font-size: 14px;

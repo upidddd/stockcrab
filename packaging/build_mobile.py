@@ -9,7 +9,6 @@ import sys
 
 from common import DEFAULT_DIST, MARKER, ROOT, SOURCE, archive, manifest_at, mobile_engine_files, reset_generated_dir, safe_dir, version
 
-
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--chrome", action="store_true")
@@ -26,8 +25,6 @@ def main():
             raise ValueError('build.js does not say const BUILD = "desktop";')
 
         keep = mobile_engine_files(src)
-        # Locate supporting data next to each worker; include model-specific files
-        # with the same name and licences/readmes from its directory.
         for f in list(keep):
             worker = Path(f)
             keep.update(
@@ -76,7 +73,6 @@ def main():
             )
     except (OSError, KeyError, ValueError, subprocess.CalledProcessError) as exc:
         ap.error(getattr(exc, "stderr", None) or str(exc))
-
 
 if __name__ == "__main__":
     main()

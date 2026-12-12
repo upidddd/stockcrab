@@ -1,14 +1,13 @@
-// Builds src/stockcrab/assets/openings.json from the lichess opening list (a.tsv ... e.tsv, CC0).
-// Run: node tools/openings/build.js
+// run: node tools/openings/build.js
 const fs = require("fs");
 const path = require("path");
 const { Chess } = require("../../src/stockcrab/engine/maia/chess.js");
 
 const here = __dirname;
 const names = [];
-const pos = {}; // placement + side -> { uci: [line indexes] }
-const after = {}; // placement + side + uci -> position after the move
-const named = {}; // placement + side -> index of the line that ends there
+const pos = {};
+const after = {};
+const named = {};
 const key = (c) => c.fen().split(" ").slice(0, 2).join(" ");
 
 for (const f of ["a", "b", "c", "d", "e"]) {
@@ -29,7 +28,6 @@ for (const f of ["a", "b", "c", "d", "e"]) {
     if (!(end in named) || names[named[end]][1].length > name.length) named[end] = i;
   }
 }
-// each book move: [line indexes, the line named after the position it reaches or -1]
 for (const [k, moves] of Object.entries(pos)) {
   for (const uci of Object.keys(moves)) moves[uci] = [moves[uci], named[after[k + " " + uci]] ?? -1];
 }

@@ -1,5 +1,3 @@
-// Tracks the board and pointer that initiated a drag.
-
 let heldPointer = null;
 let releasedPointer = null;
 document.addEventListener("pointerdown", (e) => {

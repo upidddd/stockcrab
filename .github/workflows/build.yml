@@ -1,8 +1,5 @@
 name: Build
 
-# every push and pull request: check the extension, pack it for Firefox (.xpi) and Chrome (.zip), and the light build for
-# phones (StockCrab Lite, both formats), keep them as artifacts
-# a v* tag: the same, then attach them to a GitHub release
 on:
   push:
     branches: [main]
@@ -53,8 +50,7 @@ jobs:
             dist/*.zip
           if-no-files-found: error
 
-      # Mozilla signs both Firefox builds as unlisted (not in the store, installs in any Firefox); needs the AMO_JWT_* secrets,
-      # without them the release keeps the unsigned files
+      # mozilla signs both firefox builds as unlisted, needs the AMO_JWT_* secrets
       - name: Sign for Firefox
         if: startsWith(github.ref, 'refs/tags/v') && env.AMO_JWT_ISSUER != ''
         run: |
@@ -70,7 +66,7 @@ jobs:
           done
           rm -rf dist/signed
 
-      # Firefox's update manifest: installed copies (the full one and Lite) update themselves from the latest release
+      # firefox's update manifest, installed copies update from the latest release
       - name: Update manifest
         if: startsWith(github.ref, 'refs/tags/v')
         env:
@@ -96,6 +92,8 @@ jobs:
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" dist/*.xpi dist/*.zip dist/updates.json --clobber
           else
-            gh release create "$TAG" dist/*.xpi dist/*.zip dist/updates.json --title "StockCrab ${TAG#v}" --generate-notes \
-              --notes "Firefox: **stockcrab-${TAG#v}.xpi**. Chrome, Edge, Brave: **stockcrab-chrome-${TAG#v}.zip** (unzip, then Load unpacked). Phones: **stockcrab-lite-${TAG#v}.xpi** (Firefox for Android) or **stockcrab-lite-chrome-${TAG#v}.zip**. See the README."
+            # notes only when pull requests went in
+            notes=$(gh api "repos/$GITHUB_REPOSITORY/releases/generate-notes" -f tag_name="$TAG" -q .body | grep -v '^\*\*Full Changelog\*\*' || true)
+            case "$notes" in *"What's Changed"*) ;; *) notes="" ;; esac
+            gh release create "$TAG" dist/*.xpi dist/*.zip dist/updates.json --title "StockCrab ${TAG#v}" --notes "$notes"
           fi

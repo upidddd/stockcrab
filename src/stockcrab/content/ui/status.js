@@ -1,5 +1,3 @@
-// Panel status line and move list.
-
 function root() {
   return document.getElementById(PANEL_ID)?.shadowRoot;
 }
@@ -12,7 +10,6 @@ function setStatus(text, kind = "") {
   el.title = "Click: copy the position that was read\n" + lastRead;
 }
 
-// Keep temporary clipboard feedback separate from the changing analysis status.
 const statusFeedbackTimers = new WeakMap();
 function showStatusFeedback(status, text) {
   clearTimeout(statusFeedbackTimers.get(status));
@@ -22,7 +19,6 @@ function showStatusFeedback(status, text) {
     statusFeedbackTimers.delete(status);
   }, 1200));
 }
-// what StockCrab v1 says about the game, under the status line
 function setSay(text) {
   const el = root()?.querySelector(".say");
   if (!el) return;
@@ -63,7 +59,6 @@ function listMoves(marks, animate = false) {
   }
 }
 
-// Status line with the best move.
 function bestStatus(marks, res) {
   const m = marks[0];
   const exact = fenSource === "game" || fenSource === "page";

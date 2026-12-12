@@ -1,5 +1,3 @@
-// Settings panel rendering and DOM event handlers.
-
 let configPick = "";
 
 function applyConfig(values) {
@@ -127,7 +125,7 @@ function controlInner(c) {
   }
   if (c.type === "check") return `<label class="chk"><input type="checkbox" data-key="${c.key}"><span>${c.label}</span></label>`;
   if (c.type === "modelpick") {
-    // a list of its own instead of <select>: an option of a native select can not show the StockCrab mark
+    // a native <select> option can't show the stockcrab mark
     const items = c.opts.map(([v, t]) => `<button type="button" role="option" data-mpv="${v}">${modelIcon(v)}<span>${t}</span></button>`).join("");
     return `<div class="mp"><div class="sel"><span>${c.label}</span><button type="button" class="field mp-btn" aria-haspopup="listbox" aria-expanded="false"><i class="mp-ic"></i><b class="mp-name"></b><em aria-hidden="true">▾</em></button></div>
       <div class="mp-list" role="listbox" aria-label="${c.label}" hidden>${items}</div></div>`;
@@ -160,7 +158,6 @@ function controlInner(c) {
   return `<label class="sel"><span>${c.label}</span><input type="color" data-key="${c.key}"></label>`;
 }
 
-// each engine's mark (constants.js), or an empty slot of the same width
 const modelIcon = (v) => `<i class="mp-icon">${MODEL_ICONS[v] || ""}</i>`;
 
 function pickModel(v, shadow) {
@@ -211,7 +208,6 @@ function mountPanel() {
     <div class="hud" hidden></div>`;
   document.body.appendChild(host);
 
-  // click copies what was read from the page
   const statusEl = shadow.querySelector(".status");
   statusEl.title = "Click: copy the position that was read";
   statusEl.addEventListener("click", async () => {
@@ -265,7 +261,6 @@ function mountPanel() {
   shadow.addEventListener("keydown", (e) => {
     if (/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName) && e.target.type !== "range" && e.target.type !== "checkbox") e.stopPropagation();
   });
-  // picking a config applies it
   const mpBtn = shadow.querySelector(".mp-btn"), mpList = shadow.querySelector(".mp-list");
   mpBtn.addEventListener("click", () => {
     mpList.hidden = !mpList.hidden;
@@ -299,7 +294,6 @@ function mountPanel() {
     if (settings.presets[configPick]) onConfigAction("apply", shadow);
     syncConfigs(shadow);
   });
-  // the panel icon: any picture, cut to a square and shrunk to 64 px, kept with the settings
   const iconFile = shadow.querySelector(".icon-file");
   shadow.querySelector('[data-icon="pick"]').addEventListener("click", () => iconFile.click());
   let iconRevision = 0;
@@ -362,7 +356,6 @@ function mountPanel() {
   refreshUpdate(false);
 }
 
-// Opening input with its own short suggestion list.
 let openingNames = null;
 let openingNamesRequest = null;
 async function loadOpeningNames() {
@@ -440,7 +433,6 @@ function setupOpeningInput(wrap) {
   });
 }
 
-// Engine options: every option the chosen engine reports, with the user's own values.
 let uciOptionsRevision = 0;
 async function loadUciOptions() {
   const r = root();
@@ -515,7 +507,6 @@ function onUciControl(e) {
   save();
 }
 
-// Update row: this version, the latest release, and a way to get it.
 let updateInfo = null;
 let updateRevision = 0;
 async function refreshUpdate(force) {
@@ -646,7 +637,6 @@ function syncHud(r) {
   if (hud.dataset.html === html) return;
   hud.innerHTML = html;
   hud.dataset.html = html;
-  // widest line first
   [...hud.children].map((el) => [el, el.getBoundingClientRect().width]).sort((a, b) => b[1] - a[1]).forEach(([el]) => hud.appendChild(el));
 }
 

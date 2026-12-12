@@ -1,8 +1,6 @@
-// Update checker: the latest GitHub release against this version (asked by the panel, at most every 6 hours).
-
 const RELEASES = "https://api.github.com/repos/upidddd/stockcrab/releases/latest";
 const RELEASE_PAGE = "https://github.com/upidddd/stockcrab/releases/latest";
-// this version: from the manifest, or from the panel (Chrome's engine host cannot read the manifest)
+// chrome's engine host can't read the manifest, the panel sends the version
 let update = { current: null, latest: null, url: RELEASE_PAGE, checked: 0, error: null };
 try {
   update.current = browser.runtime.getManifest().version;
@@ -31,7 +29,6 @@ async function checkUpdates(force = false, current = null) {
 
 const updateState = () => ({ ...update, available: !!update.latest && !!update.current && newer(update.latest, update.current) });
 
-// Firefox installs a newer version from the release (update_url in the manifest) and restarts the extension.
 async function installUpdate() {
   try {
     if (browser.runtime.requestUpdateCheck) {

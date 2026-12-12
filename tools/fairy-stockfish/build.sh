@@ -1,5 +1,4 @@
 #!/bin/bash
-# Builds the single-threaded Fairy-Stockfish worker for StockCrab: fairy-stockfish.{js,wasm,data}.
 set -e
 HERE="${HERE:-$(pwd)}"
 source "$HERE/emsdk/emsdk_env.sh" >/dev/null 2>&1

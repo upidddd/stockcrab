@@ -1,4 +1,3 @@
-// Panel runtime regressions, using the same scripts as the extension.
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
@@ -160,7 +159,6 @@ test("config import ignores inherited, non-finite and unsupported fields", () =>
   const result = app.run("JSON.stringify(cleanConfig(Object.assign(Object.create({ opacity: 30 }), { model: 'maia3', accent: ['#bb0000'], uci: { 'sf19-lite': { Hash: 32, Bad: Infinity }, maia3: { Value: 'x' } }, panelIcon: 'bad' })))");
   assert.deepEqual(JSON.parse(result), { uci: { "sf19-lite": { Hash: 32 } } });
 });
-
 
 function purePanelSchema(mobile = false) {
   const vmContext = vm.createContext({ MOBILE: mobile });

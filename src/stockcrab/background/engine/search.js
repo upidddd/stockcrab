@@ -1,11 +1,8 @@
-// Runs one search.
-
 let lastFen = null;
 function pieces(fen) {
   return (fen.split(" ")[0].match(/[a-z]/gi) || []).length;
 }
 const START_PLACEMENT = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR";
-// Same game: keep the hash.
 function sameGame(fen) {
   if (lastFen === null || fen.split(" ")[0] === START_PLACEMENT) return false;
   return pieces(fen) <= pieces(lastFen);
@@ -29,7 +26,6 @@ function startSearch(req) {
   } else setStrength(req, model);
   option("MultiPV", Math.min(256, Math.max(req.multipv ?? 1, req.aggression > 0 ? 2 : 1, req.weak > 0 ? WEAK_LINES : 1)));
   if (!model.noElo && !model.crab) option("UCI_ShowWDL", !!req.wdl);
-  // StockCrab's own engine: its character, and whether the crab talks
   if (model.crab) {
     option("Personality", req.character || "Balanced");
     option("Talk", !!req.talk);

@@ -1,5 +1,3 @@
-// Pawn-trade premove rule.
-
 const FILES_ = "abcdefgh";
 
 function boardMap(fen) {
@@ -17,7 +15,6 @@ function boardMap(fen) {
   return map;
 }
 
-// Their pawn-takes-pawn captures and our pawn retakes.
 function pawnTrades(fen, legal) {
   const map = boardMap(fen);
   const weAreWhite = fen.split(" ")[1] === "b";

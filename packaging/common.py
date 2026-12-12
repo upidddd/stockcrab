@@ -12,10 +12,8 @@ SOURCE = ROOT / "src" / "stockcrab"
 DEFAULT_DIST = ROOT / "dist"
 MARKER = ".stockcrab-build"
 
-
 def manifest_at(source):
     return json.loads((source / "manifest.json").read_text(encoding="utf-8"))
-
 
 def version(manifest):
     release = manifest["version"]
@@ -23,11 +21,9 @@ def version(manifest):
         raise ValueError("invalid version in source manifest")
     return release
 
-
 def safe_dir(path, *, within=None, sources=(SOURCE,)):
     raw = Path(path).absolute()
     target = raw.resolve()
-    # Refuse symlinks and junctions, including an aliased parent.
     if raw != target:
         raise ValueError(f"output must be a direct path, not an alias: {raw}")
     if within is not None and not target.is_relative_to(within):
@@ -38,14 +34,11 @@ def safe_dir(path, *, within=None, sources=(SOURCE,)):
             raise ValueError(f"output overlaps source: {target}")
     return target
 
-
 def reset_generated_dir(path, *, dist, kind):
-    # Refuse unrecognized existing directories, including other builds.
     path = safe_dir(path, within=dist)
     if path == dist:
         raise ValueError("build directory cannot be --dist itself")
     if path.exists():
-        # Replacements are permitted only in this checkout or in the system scratch tree.
         scratch = Path(tempfile.gettempdir()).resolve()
         if not any(path != base and path.is_relative_to(base) for base in (ROOT, scratch)):
             raise ValueError(f"refusing to replace an output outside the checkout or system temp: {path}")
@@ -61,10 +54,8 @@ def reset_generated_dir(path, *, dist, kind):
         shutil.rmtree(path)
     return path
 
-
 def legacy_build(path, kind):
-    # Previous StockCrab releases did not create a build marker.
-    # Only recognize our fixed output directory names and packaging fingerprints.
+    # older releases didn't write a build marker
     try:
         manifest = manifest_at(path)
         if kind == "chrome":
@@ -78,7 +69,6 @@ def legacy_build(path, kind):
     except (OSError, ValueError, KeyError, TypeError):
         return False
 
-
 def archive(source, target):
     target.parent.mkdir(parents=True, exist_ok=True)
     if target.is_symlink() or target.resolve() != target:
@@ -89,9 +79,7 @@ def archive(source, target):
                 z.write(path, path.relative_to(source).as_posix())
     print(f"{target}  {target.stat().st_size / 1e6:.1f} MB")
 
-
 def mobile_engine_files(source):
-    # Read the registry as JavaScript so formatting and property order do not matter.
     node = shutil.which("node")
     if not node:
         raise ValueError("Node.js is required to discover the mobile engine registry")

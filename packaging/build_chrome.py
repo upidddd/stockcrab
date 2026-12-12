@@ -12,7 +12,6 @@ from common import DEFAULT_DIST, MARKER, ROOT, SOURCE, archive, manifest_at, res
 PLATFORM = ROOT / "platforms" / "chrome"
 GLUE = ("browser-shim.js", "offscreen-shim.js", "service-worker.js", "page-fen.js")
 
-
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--test-origin", action="append", default=[], help="Extra match pattern for local tests; disables ZIP")
@@ -56,7 +55,6 @@ def main():
             manifest["web_accessible_resources"] = [{**r, "matches": r["matches"] + args.test_origin} for r in ff["web_accessible_resources"]]
         manifest = {k: v for k, v in manifest.items() if v is not None}
 
-        # Check the source and platform files before replacing an old generated build.
         glue_paths = {f"chrome/{f}": PLATFORM / f for f in GLUE}
         paths = [*manifest["icons"].values(), *offscreen, *glue_paths, *(p for cs in scripts for p in cs["js"])]
         missing = sorted({p for p in paths if not glue_paths.get(p, src / p).is_file()})
@@ -78,7 +76,6 @@ def main():
             archive(out, dist / f"{args.zip_name}-{release}.zip")
     except (OSError, KeyError, ValueError) as exc:
         ap.error(str(exc))
-
 
 if __name__ == "__main__":
     main()

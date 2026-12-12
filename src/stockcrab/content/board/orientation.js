@@ -1,6 +1,3 @@
-// Board orientation and which colour the user plays.
-
-// Colour at the bottom: the site's flag, cross-checked by piece positions.
 function chooseBottom(flag, items) {
   const white = items.filter((i) => i.white);
   const black = items.filter((i) => !i.white);
@@ -12,7 +9,6 @@ function chooseBottom(flag, items) {
   return flag;
 }
 
-// The colour the user plays.
 function myColour(board) {
   if (settings.side === "w" || settings.side === "b") return settings.side;
   try {

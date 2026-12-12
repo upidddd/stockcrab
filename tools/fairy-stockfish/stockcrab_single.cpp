@@ -44,6 +44,6 @@ void sc_yield(bool force) {
           Threads.main()->ponder = false;
 }
 
-} // namespace Stockfish
+}
 
 #endif // SC_SINGLE_THREAD

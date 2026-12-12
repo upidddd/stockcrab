@@ -1,6 +1,3 @@
-// Entry point: loads the saved settings, the Alt+X hotkey, starts the timers.
-
-// Saved settings, with migration of old values.
 function applySavedSettings(raw, enabled = false) {
   const saved = isSettingsMap(raw) ? { ...raw } : {};
   const migrationKeys = [];
@@ -21,7 +18,7 @@ function applySavedSettings(raw, enabled = false) {
     if (Object.hasOwn(saved, "crabCursor")) migrate("crabCursor");
     if (Object.hasOwn(saved, "crabTalk")) migrate("crabTalk");
   }
-  // Old Elo scale: the top (3190) meant full strength.
+  // old elo scale: 3190 meant full strength
   if (oldVersion < 4 && Number.isFinite(saved.elo)) {
     if (saved.elo >= 3190) migrate("elo", 3800);
     else if (saved.elo < 1320 && saved.model !== "fairy") migrate("elo", 1320);
@@ -77,8 +74,6 @@ async function loadSettings() {
     refreshUpdate(false);
   }
 }
-// Read the newest committed snapshot once local writes settle, not a stale event
-// payload. Do not write anything back or overwrite a tab's own master switch.
 let settingsSyncNeeded = false;
 let settingsSyncRunning = false;
 async function syncStoredSettings() {
@@ -92,7 +87,7 @@ async function syncStoredSettings() {
       settingsSyncNeeded = true;
       return;
     }
-    if (settingsSyncNeeded) return; // another storage event arrived during the read
+    if (settingsSyncNeeded) return; // another storage event came in during the read
     const old = JSON.stringify(observedSettings);
     const oldModel = settings.model;
     applySavedSettings(raw, settings.enabled);
@@ -105,7 +100,6 @@ async function syncStoredSettings() {
     }
     if (oldModel !== settings.model && root()) loadUciOptions();
   } catch {
-    // A later write, storage event or navigation will reconcile the state.
   } finally {
     settingsSyncRunning = false;
     if (settingsSyncNeeded) void syncStoredSettings();
@@ -151,7 +145,6 @@ async function refreshEngineInfo() {
 }
 const infoTimer = setInterval(refreshEngineInfo, 3000);
 
-// an old copy stops when the extension is reloaded
 const tickTimer = setInterval(() => {
   if (extensionAlive()) return tick();
   clearInterval(tickTimer);

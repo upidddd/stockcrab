@@ -1,13 +1,9 @@
-// UCI option parsing, worker configuration and browser cache.
-
-// Options the panel's own controls set, or that make no sense in a browser: not offered as engine options.
 const MANAGED_OPTIONS = new Set([
   "MultiPV", "UCI_Elo", "UCI_LimitStrength", "Skill Level", "Hash", "Threads", "UCI_ShowWDL", "Use NNUE", "Opponent Elo",
   "Personality", "Talk", "Clear Hash",
   "EvalFile", "EvalFileSmall", "Debug Log File", "SyzygyPath", "NumaPolicy", "UCI_Variant", "VariantPath", "Protocol",
 ]);
 
-// UCI options each model reports, kept between sessions: { model: [{ name, type, def, min, max, vars }] }
 const engineOptions = Object.create(null);
 const optionStorage = browser.storage?.local ?? globalThis.chrome?.storage?.local;
 const readEngineOptions = Promise.resolve().then(() => optionStorage?.get("stockcrabOptions")).then((result) => {
@@ -56,7 +52,6 @@ function applyOptions() {
   option("Skill Level", 20);
   option("Move Overhead", 30);
 }
-// The user's own engine options; ones dropped since the last search go back to their default.
 let userOptions = new Set();
 function applyUserOptions(values) {
   const known = new Map((engineOptions[modelId] || []).map((o) => [o.name, o]));
@@ -69,7 +64,6 @@ function applyUserOptions(values) {
   }
 }
 
-// setoption, only when the value changes
 let sentOptions = new Map();
 function option(name, value) {
   if (sentOptions.get(name) === String(value)) return;

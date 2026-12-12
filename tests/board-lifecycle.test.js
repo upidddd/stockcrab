@@ -213,8 +213,6 @@ test("drag and release belong only to the original pointer and board", () => {
   assert.equal(isHolding(first), false);
 });
 
-
-
 function pure() {
   const context = vm.createContext({ threatFen: () => B });
   for (const file of ["core/analysis-session.js", "core/analysis-query.js"]) vm.runInContext(load(file), context);

@@ -1,4 +1,3 @@
-// Wires the board reader, analysis session and display together.
 const analysisSession = new AnalysisSession();
 let analysisPort = null;
 
@@ -23,8 +22,6 @@ function publishPosition({ source, fen }) {
   lastRead = source + ": " + fen;
 }
 
-// Check the DOM as well as the ticket after an async search; the board can
-// change between polls. Never invalidate a newer search for an old reply.
 function analysisIsCurrent(ticket, invalidate = true) {
   if (!analysisSession.owns(ticket)) return false;
   const { board, key, url } = ticket;

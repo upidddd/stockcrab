@@ -1,5 +1,3 @@
-// Chrome: publishes chess.com's FEN on the board element (page world).
-
 setInterval(() => {
   document.querySelectorAll("wc-chess-board, chess-board").forEach((b) => {
     try {

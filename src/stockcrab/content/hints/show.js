@@ -1,5 +1,4 @@
-// Present a current analysis answer; search lifecycle lives in AnalysisSession.
-let lastView = null; // answer for redraws
+let lastView = null;
 
 function show(board, marks, animate = false) {
   drawMarks(board, marks, animate);
@@ -66,7 +65,6 @@ function renderThreatAnswer(ticket, res) {
   show(ticket.board, [...marksForMyTurn(lastView.res, settings.others, fen), mark]);
 }
 
-// Redraws the last answer after a look setting changes.
 function rerender() {
   const view = lastView;
   if (!view || !analysisIsCurrent(view.ticket, false)) return;

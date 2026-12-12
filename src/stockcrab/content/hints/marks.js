@@ -1,6 +1,3 @@
-// Turns an engine answer into the marks to draw.
-
-// Piece on a square of a FEN, or null.
 function fenPiece(fen, sq) {
   const row = fen.split(" ")[0].split("/")[8 - Number(sq[1])];
   if (!row) return null;
@@ -18,7 +15,6 @@ function fenPiece(fen, sq) {
   return null;
 }
 
-// Short move names: Nf3, exd5, O-O, e8=Q.
 function sanish(fen, move, recapture) {
   const from = move.slice(0, 2);
   const to = move.slice(2, 4);
@@ -35,10 +31,8 @@ function sanish(fen, move, recapture) {
   return out;
 }
 
-// Sign that turns a score for the side to move of `fen` into the chosen point of view.
 const scoreSign = (fen) => (settings.scoresFor === "white" && fen && fen.split(" ")[1] === "b" ? -1 : 1);
 
-// The best line after a move, as short move names: "Nc6 Bb5 a6".
 function lineText(fen, pv, count) {
   if (!fen || !pv || pv.length < 2 || !(count > 0)) return "";
   const map = boardOf(fen);
@@ -52,7 +46,6 @@ function lineText(fen, pv, count) {
   return out.join(" ");
 }
 
-// The same position with the other side to move, to ask what they threaten; null when the side to move is in check.
 function threatFen(fen) {
   const parts = fen.split(" ");
   const map = boardOf(fen);
@@ -64,17 +57,14 @@ function threatFen(fen) {
   return parts.join(" ");
 }
 
-// Mark for the opponent's threat.
 function threatMark(res, fen) {
   if (!res || !res.move || res.move === "(none)") return null;
   return { move: res.move, kind: "threat", san: sanish(threatFen(fen), res.move), label: "", detail: "" };
 }
 
-// Marks for our turn.
 function marksForMyTurn(res, others, fen) {
   const lines = res.lines || [];
   const best = lines[0];
-  // each move with its own score
   const chosen = lines.find((l) => l.move === res.move) || res.chosen || null;
   const maia = !!res.maia;
   const make = (move, kind, line) => ({
@@ -91,7 +81,6 @@ function marksForMyTurn(res, others, fen) {
     mark.detail = ["book", opening, mark.detail].filter(Boolean).join(" · ");
     if (book.move === res.move) marks[0] = mark;
     else {
-      // the engine's own move becomes one of the "other moves", shown only when they are on
       marks[0].kind = "alt";
       marks[0].detail = ["engine", marks[0].detail].filter(Boolean).join(" · ");
       marks.unshift(mark);
@@ -107,7 +96,6 @@ function marksForMyTurn(res, others, fen) {
   return marks;
 }
 
-// Detail row in the move list: the line, share of players, win / draw / loss.
 function lineDetail(line, maia, fen) {
   if (!line) return "";
   const parts = [];
@@ -122,10 +110,8 @@ function lineDetail(line, maia, fen) {
   return parts.join(" · ");
 }
 
-// Marks for the opponent's turn (premove).
 function marksForPremove(res, fen) {
   if (!res.premove) return [];
-  // the reply's score is for us, and it is their turn in `fen`
   const t = scoreText({ score: res.score, mate: res.mate }, settings.scoresFor === "white" && fen.split(" ")[1] === "w" ? -1 : 1);
   const recapture = !!res.expect && res.expect.slice(2, 4) === res.premove.slice(2, 4);
   const san = sanish(fen, res.premove, recapture);

@@ -1,5 +1,3 @@
-// Picks a sharper move among nearly equal ones.
-
 const VALUE = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
 
 function pieceAt(fen, sq) {
@@ -18,7 +16,6 @@ function pieceAt(fen, sq) {
   return null;
 }
 
-// How sharp a move is.
 function sharpness(fen, move) {
   const mover = pieceAt(fen, move.slice(0, 2));
   const victim = pieceAt(fen, move.slice(2, 4));

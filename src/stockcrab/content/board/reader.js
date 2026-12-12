@@ -1,7 +1,5 @@
-// Reads the position from chess.com and checks that it is legal.
-
 let fenSource = "?";
-let turnMemory = { placement: null, turn: null, ep: "-" }; // last position with a known side to move
+let turnMemory = { placement: null, turn: null, ep: "-" };
 let lichessTurn = null;
 let lastRead = "";
 
@@ -12,8 +10,6 @@ function resetFenMemory() {
   lastRead = "";
 }
 
-// Check structural validity before parsing a site/page-provided position.
-// Accept abbreviated four-field FEN, normalizing its move counters below.
 function fenImpossible(fen) {
   if (typeof fen !== "string") return "missing position";
   const [placement, turn, castle, ep, half, full, ...extra] = fen.split(" ");
@@ -33,7 +29,6 @@ function fenImpossible(fen) {
   return null;
 }
 
-// En passant square after a double pawn push, if it can be taken.
 function epTarget(bySq, from, to) {
   const norm = (q) => (/^\d\d$/.test(q) ? [Number(q[0]) - 1, Number(q[1])] : [FILES.indexOf(q[0]), Number(q[1])]);
   const [f1, r1] = norm(from);
@@ -103,7 +98,6 @@ function isAttacked(map, file, rank, byWhite) {
   return false;
 }
 
-// Fixes the side to move of a position read from the screen.
 function sanitiseFen(fen) {
   const parts = fen.split(" ");
   const map = boardOf(fen);
@@ -134,7 +128,6 @@ function placementDiff(a, b) {
   return d;
 }
 
-// Game position vs drawn position.
 const MAX_DRAWN_DIFF = 4;
 function readFen(board) {
   if (SITE === "lichess") {
@@ -192,7 +185,7 @@ function domFen(board) {
     return out + (empty || "");
   });
 
-  // last-move highlights; a third square is the selected piece
+  // last-move highlights, a third square is the selected piece
   const lit = [];
   board.querySelectorAll(".highlight").forEach((el) => {
     if (el.classList.contains(MARK)) return;
@@ -231,7 +224,6 @@ function domFen(board) {
   return `${placement} ${turn} ${castle || "-"} ${ep} 0 1`;
 }
 
-// Observe and normalize a position without querying the engine or rendering.
 function readAnalysisPosition(board) {
   let fen = readFen(board);
   const malformed = fenImpossible(fen);

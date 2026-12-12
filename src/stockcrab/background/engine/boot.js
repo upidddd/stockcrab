@@ -1,5 +1,3 @@
-// Owns the worker, its handshake, and recovery. Only the current session may drive the queue.
-
 let engineError = null;
 let lastLine = "";
 let workerSession = null;
@@ -10,7 +8,7 @@ const RETRY_COOLDOWN_MS = 30000;
 
 function retireWorker() {
   const old = workerSession;
-  workerSession = null; // invalidate queued callbacks before terminating
+  workerSession = null;
   if (!old) return;
   clearInterval(old.hello);
   clearTimeout(old.deadline);
@@ -38,7 +36,7 @@ function receiveWorkerMessage(session, data) {
       if (line.startsWith("option name ")) noteOption(line, session.options);
       if (line !== "uciok") continue;
       session.phase = "isready";
-      clearInterval(session.hello); // never send uci again while preparing, ready or searching
+      clearInterval(session.hello);
       saveEngineOptions(session.model, session.options);
       try { session.worker.postMessage("isready"); }
       catch (e) { fallback(e.message); }
@@ -59,7 +57,7 @@ function spawn() {
   retireWorker();
   engineError = null;
   lastLine = "";
-  lastFen = null; // history, options, and hash belong to this worker
+  lastFen = null;
   try {
     const worker = new Worker(browser.runtime.getURL(MODELS[modelId].file));
     const session = { worker, model: modelId, phase: "uci", options: [], hello: null, deadline: null };
@@ -73,7 +71,7 @@ function spawn() {
       if (engineReady()) restartEngine(message);
       else fallback(message);
     };
-    // Some engines load WASM before they can answer. Stop probing once they accept UCI.
+    // some engines load wasm before they answer, stop probing once they accept uci
     session.hello = setInterval(() => {
       if (workerSession !== session || session.phase !== "uci") return;
       try { worker.postMessage("uci"); } catch (e) { fallback(e.message); }
@@ -94,7 +92,7 @@ function engineUnavailable(message) {
 }
 
 function restartEngine(message) {
-  retireWorker(); // never allow another request on this stream after a timeout or crash
+  retireWorker(); // never reuse this stream after a timeout or crash
   failActiveSearch(message);
   const now = Date.now();
   crashes = crashes.filter((t) => now - t < CRASH_WINDOW_MS);

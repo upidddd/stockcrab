@@ -1,5 +1,3 @@
-// Immutable control and engine metadata; derived display values do not touch the DOM.
-
 function freezePanelSchema(value) {
   if (value && typeof value === "object" && !Object.isFrozen(value)) {
     for (const child of Object.values(value)) freezePanelSchema(child);
@@ -8,7 +6,7 @@ function freezePanelSchema(value) {
   return value;
 }
 
-const MOBILE_MODELS = ["stockcrab-v1", "sf19-lite", "sf19-quick", "sf19-asm"]; // the light build ships only these
+const MOBILE_MODELS = ["stockcrab-v1", "sf19-lite", "sf19-quick", "sf19-asm"];
 const MODEL_OPTIONS = freezePanelSchema([
   ["stockcrab-v1", "StockCrab v1"],
   ["sf19-full", "Stockfish 19 · Full"],
@@ -20,7 +18,6 @@ const MODEL_OPTIONS = freezePanelSchema([
   ["maia3", "Maia 3 · human-like"],
 ].filter(([id]) => !MOBILE || MOBILE_MODELS.includes(id)));
 
-// What each model can do; the panel shows only the settings that apply.
 const MODEL_INFO = freezePanelSchema({
   "stockcrab-v1": { elo: [200, 3000], noWdl: true, crab: true },
   "sf19-full": { elo: [1320, 3190] },
@@ -33,7 +30,6 @@ const MODEL_INFO = freezePanelSchema({
 });
 const modelInfo = (s = settings) => Object.hasOwn(MODEL_INFO, s.model) ? MODEL_INFO[s.model] : {};
 
-// StockCrab v1's characters, as its engine names them
 const CHARACTERS = {
   "Balanced": "Plays the position: no favourite plan, no fear.",
   "Angry Crab": "Goes for your king, hates draws, keeps its knights.",
@@ -45,7 +41,6 @@ const CHARACTERS = {
 const searching = (s) => !modelInfo(s).maia;
 const timed = (s) => searching(s) && !modelInfo(s).quick;
 
-// each engine's own Elo range: the slider stops where the engine does, and its top is full strength
 const eloRange = (s = settings) => modelInfo(s).elo || [1320, 3190];
 const eloText = (v, state) => (v >= eloRange(state)[1] ? `${v} · full` : `${v}`);
 
@@ -148,7 +143,6 @@ const panelControlRange = (control, state) => control.bounds ? control.bounds(st
 const panelRangeText = (control, state) => control.fmt ? control.fmt(state[control.key], state) : String(state[control.key]);
 const panelControlVisible = (control, state) => !control.when || Boolean(control.when(state));
 
-// HUD rows: every feature that is switched on, as [name, value].
 function hudRows(s) {
   const optText = (key) => {
     const c = CONTROL_BY_KEY[key];

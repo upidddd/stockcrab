@@ -12,11 +12,9 @@ EXT = ROOT / "src/stockcrab"
 CHROME = ROOT / "platforms/chrome"
 PROBLEMS = []
 
-
 def need(path, why):
     if not path.is_file() or not path.stat().st_size:
         PROBLEMS.append(f"missing or empty {path.relative_to(ROOT).as_posix()} ({why})")
-
 
 def check(node, path):
     result = subprocess.run([node, "--check", str(path)], capture_output=True, text=True)
@@ -24,7 +22,6 @@ def check(node, path):
         lines = result.stderr.strip().splitlines()
         problem = next((line for line in lines if "SyntaxError:" in line), lines[0] if lines else "syntax error")
         PROBLEMS.append(f"{path.relative_to(ROOT).as_posix()}: {problem}")
-
 
 def main():
     manifest = json.loads((EXT / "manifest.json").read_text(encoding="utf-8"))
@@ -51,7 +48,7 @@ def main():
         PROBLEMS.append("no engine entrypoints found in models.js")
     for path in entrypoints:
         need(path, "engine worker")
-    # Runtime assets used by workers (not loaded by the manifest).
+    # runtime assets the workers load (not in the manifest)
     worker_assets = {
         "stockfish-19-single.js": ("stockfish-19-single.wasm",),
         "stockfish-19-lite-single.js": ("stockfish-19-lite-single.wasm",),
@@ -85,7 +82,6 @@ def main():
     print(f"ok: {manifest['name']} {manifest['version']}: {len(scripts)} manifest scripts, "
           f"{len(glue)} Chromium scripts, {len(entrypoints)} engine entrypoints, all resources present")
     return 0
-
 
 if __name__ == "__main__":
     sys.exit(main())

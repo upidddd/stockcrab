@@ -1,5 +1,3 @@
-// Serialization and validation of panel presets. No UI or browser API dependencies.
-
 const CONFIG_KEYS = Object.freeze(CONTROLS.filter((c) => !c.key.startsWith("_")).map((c) => c.key));
 
 function configSnapshot(state) {
@@ -57,7 +55,6 @@ function uniqueConfigName(name, existing) {
 
 const fileName = (name) => "stockcrab-" + (name || "config").replace(/[^\w.-]+/g, "-").replace(/^-|-$/g, "").toLowerCase() + ".json";
 
-// Compute and retain the strength configured for each model without mutating input.
 function panelStrength(state, previousModel) {
   const map = (value) => value && typeof value === "object" && !Array.isArray(value) ? { ...value } : {};
   const eloByModel = map(state.eloByModel);

@@ -1,7 +1,6 @@
-// One settings writer for every tab (Firefox background, Chromium service worker).
 (() => {
   const api = typeof browser === "undefined" ? globalThis.chrome : browser;
-  // Chromium's offscreen document loads the Firefox script list but has no storage API.
+  // chromium's offscreen document loads the firefox script list but has no storage api
   if (!api?.storage?.local) return;
 
   const type = "stockcrab-settings-patch";
@@ -35,20 +34,18 @@
     const task = writing.then(async () => {
       const raw = (await api.storage.local.get("stockcrab"))?.stockcrab;
       const state = record(raw) ? raw : {};
-      // Only the first writer loaded from this version may apply the old-value migration.
       const m = msg.migration;
       if (m && (state.version ?? null) === m.from && Number.isInteger(m.to) &&
           m.to > (Number.isInteger(m.from) ? m.from : 0) && Array.isArray(m.ops)) {
         for (const op of m.ops) apply(state, op);
         state.version = m.to;
       }
-      // Enabled was historically saved but is intentionally never restored.
+      // enabled was saved once, it's never restored on purpose
       delete state.enabled;
       for (const op of msg.ops) apply(state, op);
       await api.storage.local.set({ stockcrab: state });
       return { ok: true };
     });
-    // Do not poison the shared queue when one write fails.
     writing = task.catch(() => {});
     return task.catch(() => ({ ok: false }));
   }
@@ -57,7 +54,6 @@
     if (msg?.type !== type || !Array.isArray(msg.ops)) return undefined;
     const result = write(msg);
     if (typeof browser !== "undefined") return result;
-    // The Chromium service worker uses the explicit asynchronous response protocol.
     result.then(respond);
     return true;
   });

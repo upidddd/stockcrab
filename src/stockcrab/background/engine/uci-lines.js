@@ -1,6 +1,3 @@
-// Parses the engine's info lines.
-
-// Keeps exact scores per line and depth.
 function parseInfo(req, line) {
   if (!req.hist || !line.startsWith("info") || !line.includes(" pv ")) return;
   if (/\b(lowerbound|upperbound)\b/.test(line)) return;
@@ -25,7 +22,6 @@ function parseInfo(req, line) {
   req.hist.set(mpv, byDepth);
 }
 
-// Lines of the last complete depth.
 function finalLines(req) {
   const idx = [...req.hist.keys()].sort((a, b) => a - b);
   if (!idx.length) return { lines: [], depth: 0 };
@@ -39,7 +35,6 @@ function finalLines(req) {
   return { lines: latest, depth: Math.min(...latest.map((l) => l.depth)) };
 }
 
-// Deepest result for one move.
 function deepestFor(req, move) {
   let best = null;
   for (const byDepth of req.hist.values()) {

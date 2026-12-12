@@ -1,5 +1,3 @@
-// Finds the game board element.
-
 function chesscomBoard() {
   let best = null;
   let area = 0;

@@ -1,5 +1,3 @@
-// Premove request handler.
-
 async function runPremove(msg, mine) {
   const ctx = {};
   const res = await analysePremove(msg, mine, ctx);

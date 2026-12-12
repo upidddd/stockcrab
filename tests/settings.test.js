@@ -29,7 +29,7 @@ function harness(initial = {}, { chromium = false } = {}) {
   } };
   const api = { storage, runtime };
   if (chromium) {
-    // Run the real worker and offscreen shim to catch registration on the wrong host.
+    // run the real worker and offscreen shim to catch registration on the wrong host
     const stubEvent = { addListener() {} };
     const chrome = {
       ...api,

@@ -1,8 +1,5 @@
-// Schedules complete analyses from independent clients on one engine. Primary work is FIFO
-// across clients and replaces older work only for the same tab/frame. Threat lookups are optional.
-
-const MAX_WAITING_CLIENTS = 8; // each priority lane holds at most one request per client
-const MAX_COMPOSITE_MS = 180000; // includes cold engine startup; never let a stalled book hold the lane forever
+const MAX_WAITING_CLIENTS = 8;
+const MAX_COMPOSITE_MS = 180000; // includes a cold engine start
 const primary = new Map();
 const secondary = new Map();
 let analysis = null;
@@ -75,8 +72,6 @@ function scheduleAnalysis(msg, sender) {
     if (replaced) replaced.resolve(cancelledAnalysis(replaced.msg));
     queue.set(client, request);
     if (!low) {
-      // Incoming primary may discard a speculative result, but never interrupts
-      // a primary from an unrelated tab. Clear any older threat for this client.
       const oldThreat = secondary.get(client);
       if (oldThreat) {
         secondary.delete(client);
@@ -94,7 +89,6 @@ browser.runtime.onMessage.addListener((msg, sender) => {
   if (!msg) return;
   if (msg.type === "engine") {
     if (!analysis) setEngine(msg.which, true);
-    // A tab's next hint specifies its model; do not kill other tabs' analyses.
     return Promise.resolve({ ok: true });
   }
   if (msg.type === "status") {
@@ -109,7 +103,6 @@ browser.runtime.onMessage.addListener((msg, sender) => {
   if (msg.type === "install-update") return installUpdate();
 });
 
-// All dependencies (including the queue) have now loaded.
 spawn();
 browser.runtime.onConnect.addListener(() => {});
 setInterval(() => browser.runtime.getPlatformInfo(), 15000);

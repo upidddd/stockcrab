@@ -14,7 +14,6 @@ SOURCE = ROOT / "src" / "stockcrab"
 MANIFEST = json.loads((SOURCE / "manifest.json").read_text(encoding="utf-8"))
 DIST = ROOT / "dist"
 
-
 class Scripts(HTMLParser):
     def __init__(self):
         super().__init__()
@@ -23,7 +22,6 @@ class Scripts(HTMLParser):
     def handle_starttag(self, tag, attrs):
         if tag == "script":
             self.paths.append(dict(attrs).get("src"))
-
 
 class PackagingTests(unittest.TestCase):
     def test_manifests_assets_and_load_order_for_all_four_packages(self):
@@ -99,7 +97,6 @@ class PackagingTests(unittest.TestCase):
             self.assertNotEqual(result.returncode, 0)
             self.assertIn("output overlaps source", result.stderr)
             self.assertTrue((fixture / "manifest.json").is_file())
-
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)

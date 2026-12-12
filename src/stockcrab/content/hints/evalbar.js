@@ -1,9 +1,6 @@
-// Evaluation bar: White's winning chances in a thin bar beside the board (over its edge when there is no room).
-
 let evalBar = null;
-let evalWhite = null; // { cp, mate } for White, or null
+let evalWhite = null;
 
-// Remembers the score of the best line of a search of `fen` (the score is for the side to move).
 function setEval(line, fen) {
   if (!line || (!line.mate && !Number.isFinite(line.score))) return;
   const sign = fen.split(" ")[1] === "w" ? 1 : -1;
@@ -16,7 +13,6 @@ function clearEval() {
   evalBar = null;
 }
 
-// Places and fills the bar; called by the main loop.
 function placeEval(board) {
   if (!settings.enabled || !settings.evalBar || !evalWhite || !board) {
     if (evalBar) evalBar.hidden = true;

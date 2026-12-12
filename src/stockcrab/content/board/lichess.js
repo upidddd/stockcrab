@@ -1,5 +1,3 @@
-// Reads the position from lichess.
-
 function lichessBoard() {
   let best = null;
   let area = 0;

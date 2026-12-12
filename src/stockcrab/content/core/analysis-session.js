@@ -1,5 +1,3 @@
-// A DOM-independent lifecycle for one analysis board. Tickets belong to an
-// exact board, navigation and query, not just a position or reply number.
 class AnalysisSession {
   #board = null;
   #url = null;

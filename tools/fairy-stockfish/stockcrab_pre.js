@@ -1,4 +1,3 @@
-// UCI over postMessage.
 Module["print"] = (line) => postMessage(line);
 Module["printErr"] = (line) => postMessage("info string " + line);
 var scQueue = [];
@@ -12,7 +11,7 @@ self.onmessage = (e) => {
   }
 };
 Module["scNext"] = () => (scQueue.length ? Promise.resolve(scQueue.shift()) : new Promise((r) => (scWake = r)).then(() => scQueue.shift()));
-// During a search: 1 = stop, 2 = ponderhit, 0 = nothing.
+// during a search: 1 = stop, 2 = ponderhit, 0 = nothing
 Module["scPoll"] = () => {
   while (scQueue.length && /^\s*isready\s*$/.test(scQueue[0])) {
     scQueue.shift();

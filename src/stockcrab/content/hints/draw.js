@@ -1,9 +1,6 @@
-// Draws the hints (arrows, outlines, cards) over the board.
-
 const fading = new WeakSet();
-let current = null; // marks and geometry of the rendered overlay
+let current = null;
 
-// Removes the hints, optionally fading out.
 function clearMarks(fade = false, root = document) {
   const soft = fade && settings.animate;
   root.querySelectorAll("." + MARK).forEach((el) => {
@@ -62,7 +59,6 @@ function squareRect(board, sq, boardRect) {
 
 const FONT = '"Inter","SF Pro Text","Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif';
 
-// Appearance animations (the panel switches decide, not the system's reduced-motion setting).
 function animateIn(el, frames, delay = 0, duration = 180) {
   if (!el || !el.animate) return;
   try {
@@ -70,7 +66,6 @@ function animateIn(el, frames, delay = 0, duration = 180) {
   } catch {}
 }
 
-// Black or white text for a badge colour.
 function textOn(hex) {
   const m = /^#?([0-9a-f]{6})$/i.exec(hex || "");
   if (!m) return "#fff";
@@ -87,8 +82,6 @@ const PROMOTION = { q: "= Queen", r: "= Rook", b: "= Bishop", n: "= Knight" };
 
 let glassCounter = 0;
 
-// Glass look from SVG's own lighting filters: the blurred alpha is a height map, a diffuse light shades it and a
-// specular light adds the highlight. `size` is the thickness of the thing being lit, `region` the area it fills.
 function glassFilter(defs, region, size, strength) {
   const id = `stockcrab-glass-${++glassCounter}`;
   const s = strength / 100;
@@ -111,7 +104,6 @@ function glassFilter(defs, region, size, strength) {
   return `url(#${id})`;
 }
 
-// Draws all hints as one SVG over the board.
 function drawMarks(board, marks, animate = false) {
   const anim = animate && settings.animate;
   clearMarks(anim);
@@ -129,7 +121,7 @@ function drawMarks(board, marks, animate = false) {
   const infos = [];
   const allParts = [];
 
-  // Blur layer: plain boxes under the drawing (Chromium ignores clip-path here).
+  // chromium ignores clip-path here
   const blurPx = settings.blur;
   const blurLayer = blurPx > 0 ? document.createElement("div") : null;
   if (blurLayer) {
@@ -156,7 +148,6 @@ function drawMarks(board, marks, animate = false) {
     const threat = m.kind === "threat";
     const alt = m.kind === "alt" || threat;
     const op = (alt ? 0.68 : 1) * (settings.opacity / 100);
-    // outlines and arrow of one move in one group
     const shape = svgEl("g", { opacity: op });
     svg.appendChild(shape);
 
@@ -179,7 +170,7 @@ function drawMarks(board, marks, animate = false) {
 
     const fc = { x: from.x + from.w / 2, y: from.y + from.h / 2 };
     const tc = { x: to.x + to.w / 2, y: to.y + to.h / 2 };
-    // a knight's arrow bends like an L: the long leg first
+    // a knight's arrow bends like an L, long leg first
     const dx = tc.x - fc.x;
     const dy = tc.y - fc.y;
     const knight = Math.abs(Math.abs(dx * dy) - 2 * sq * sq) < sq * sq * 0.2;
@@ -201,7 +192,7 @@ function drawMarks(board, marks, animate = false) {
         points: pts.map((p) => `${p.x},${p.y}`).join(" "), fill: "none", "stroke-linecap": "butt", "stroke-linejoin": "miter",
         stroke: col, "stroke-width": lw,
       });
-      // the threat is dashed: it is not a move to play
+      // the threat is dashed, it's not a move to play
       if (threat) line.setAttribute("stroke-dasharray", `${lw * 1.6} ${lw * 1.4}`);
       shape.appendChild(line);
       if (glossy && !threat) {
@@ -225,7 +216,6 @@ function drawMarks(board, marks, animate = false) {
         shape.appendChild(headEl);
         if (anim) animateIn(headEl, [{ opacity: 0, transform: "scale(0.5)", transformOrigin: `${tip.x}px ${tip.y}px` }, { transform: "scale(1)", transformOrigin: `${tip.x}px ${tip.y}px` }], 120, 150);
       }
-      // blur shapes and the areas the cards avoid, one per straight piece
       const half = lw / 2;
       for (let i = 1; i < pts.length; i++) {
         const a0 = pts[i - 1];
@@ -253,7 +243,6 @@ function drawMarks(board, marks, animate = false) {
       }
     }
 
-    // card on the target cell
     const score = settings.showLabels && m.label ? m.label : "";
     const words = threat ? "" : [PROMOTION[m.move[4]], m.kind === "premove" && "premove"].filter(Boolean).join(" · ");
     const info = { to, sq, op, card: null };
@@ -283,7 +272,6 @@ function drawMarks(board, marks, animate = false) {
   }
   board.appendChild(svg);
 
-  // Places the cards clear of the arrows.
   const polyHitsRect = (poly, r) => {
     const inside = (p) => p[0] >= r.x && p[0] <= r.x + r.w && p[1] >= r.y && p[1] <= r.y + r.h;
     if (poly.some(inside)) return true;
@@ -305,7 +293,7 @@ function drawMarks(board, marks, animate = false) {
     }
     return false;
   };
-  const GAPS = [0.05, 0.04, 0.03, 0.02, 0.01, 0]; // gaps to try, in cells
+  const GAPS = [0.05, 0.04, 0.03, 0.02, 0.01, 0]; // in cells
   const OPTIONS = [["TL", "TR"], ["BL", "BR"], ["TL", "BR"], ["BL", "TR"], ["TR", "TL"], ["BR", "BL"], ["TR", "BL"], ["BR", "TL"], ["TR", "BR"], ["BR", "TR"], ["TL", "BL"], ["BL", "TL"]];
   for (const c of infos) {
     const { to, sq } = c;

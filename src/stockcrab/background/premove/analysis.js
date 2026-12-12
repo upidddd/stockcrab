@@ -1,6 +1,3 @@
-// Premove analysis.
-
-// Premove styles: "safe", "likely", "smart".
 const SAFE_GAP_CP = 25;
 const PREMOVE_BUDGET_MS = 25000;
 
@@ -13,7 +10,6 @@ async function analysePremove(msg, mine, ctx) {
   const per = msg.per || Math.max(120, Math.min(300, Math.round((msg.movetime || 4000) / 25)));
   const gap = msg.gap ?? SAFE_GAP_CP;
 
-  // opponent's legal moves
   const listDepth = msg.mode === "smart" || msg.mode === "likely" ? 8 : 4;
   const all = await submit({ ...base, multipv: 256, movetime: 2500, goCmd: `go depth ${listDepth}` }, mine);
   if (mine.cancelled || all.error || !all.lines) return none(all.error ? "error" : "cancelled", { error: all.error });
@@ -76,7 +72,6 @@ async function analysePremove(msg, mine, ctx) {
     };
   }
 
-  // our reply to each
   let reply = null;
   let worst = null;
   let tested = 0;

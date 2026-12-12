@@ -1,5 +1,3 @@
-// Chrome: keeps the offscreen engine document open.
-
 importScripts("../background/settings.js");
 
 const OFFSCREEN = "chrome/offscreen.html";
@@ -24,7 +22,6 @@ async function ensureEngineHost() {
 
 chrome.runtime.onInstalled.addListener(ensureEngineHost);
 chrome.runtime.onStartup.addListener(ensureEngineHost);
-// Makes sure the engine host exists.
 chrome.runtime.onMessage.addListener(() => {
   ensureEngineHost();
   return false;
